@@ -16,24 +16,25 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
-    "pydantic==2.14.1",
-    "pydantic-settings==2.16.2",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.3",
     "netifaces==0.11.0",
-    "nicegui==3.18.0",
+    "nicegui==4.0.0",
+    "fastapi==0.165.0",
     "python-dotenv==1.2.4",
     "httpx==0.28.1",
     "websockets==17.4",
-    "pyyaml==6.0.3",
+    "pyyaml==6.0.4",
     "camilladsp-plot @ git+https://github.com/HEnquist/pycamilladsp-plot@v3.0.2",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pre-commit==4.7.0",
-    "ruff==0.17.3",
-    "ty==0.0.95",
+    "ruff==0.17.6",
+    "ty==0.0.107",
     "pytest==9.2.0",
-    "pytest-asyncio==1.4.0",
+    "pytest-asyncio==1.5.0",
     "testcontainers==4.15.0",
     "respx==0.23.1",
 ]
