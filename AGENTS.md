@@ -45,6 +45,7 @@ ADRs in `docs/adrs/` are human decision records. Read and follow the relevant AD
 - Follow simplicity as a design goal, e.g. "the least buggy code is the code never written"
 - Pin every direct dependency in `pyproject.toml` to an exact version (`==`) that matches `uv.lock`; a bump changes both files
 - Work in comprehensive increments that incl. code, tests and docs changes in a single commit
+
 ## Commits & PRs
 
 The repository allows squash merges only. GitHub merges each PR into `main` as one commit. The PR title becomes the commit's subject, and the PR body becomes its message.
