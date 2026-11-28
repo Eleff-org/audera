@@ -43,4 +43,22 @@ ADRs in `docs/adrs/` are human decision records. Read and follow the relevant AD
 ## Conventions
 
 - Follow simplicity as a design goal, e.g. "the least buggy code is the code never written"
+- Pin every direct dependency in `pyproject.toml` to an exact version (`==`) that matches `uv.lock`; a bump changes both files
 - Work in comprehensive increments that incl. code, tests and docs changes in a single commit
+
+## Commits & PRs
+
+The repository allows squash merges only. GitHub merges each PR into `main` as one commit. The PR title becomes the commit's subject, and the PR body becomes its message.
+
+- **Branch commits:** Put the issue number in the subject, for example `Flat elevation profile (#25)`. This links the commit to the issue without closing it.
+- **PR title:** Write it as the subject of the squash commit.
+  - Write one sentence that says what changes for the user, for example `Streamer setup remembers the last selected source`.
+  - Keep it to 64 characters or fewer, because GitHub adds the PR number to the end, for example ` (#131)`.
+  - Leave out the issue number, prefixes such as `feat:` or `fix:`, and a trailing period.
+  - Don't describe the work instead of the change, as in `Address review feedback` or `Fix #130`.
+  - If the scope of the PR changes, update the title with `gh pr edit <n> --title "…"`.
+- **PR body:** Write it as the message of the squash commit.
+  - Close the issue with a keyword such as `Closes #25` (or `Fixes` / `Resolves`), so GitHub closes it on merge. Don't close the issue by hand.
+  - Say what changed and why. Don't copy the list of branch commits into the body.
+  - If you push commits that change the result, update the body with `gh pr edit <n> --body-file <file>`.
+- **Merge:** Run `gh pr merge <n> --squash`. GitHub doesn't allow merge commits or rebase merges here.
