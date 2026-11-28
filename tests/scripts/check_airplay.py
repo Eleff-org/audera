@@ -73,7 +73,7 @@ async def _find_receiver(host: Optional[str], name: str, timeout: float):
     """
     # `pyatv` is supplied with `--with` rather than pinned as a dependency, so the type checker
     # cannot resolve the import.
-    import pyatv  # ty: ignore[unresolved-import]
+    import pyatv  # ty: ignore[import-not-found]
 
     loop = asyncio.get_running_loop()
     found = await pyatv.scan(loop, timeout=timeout, hosts=[host] if host else None)
@@ -100,7 +100,7 @@ def _check_advertisement(config) -> bool:
     config: `pyatv.interface.BaseConfig`
         The discovered receiver.
     """
-    from pyatv.const import Protocol  # ty: ignore[unresolved-import]
+    from pyatv.const import Protocol  # ty: ignore[import-not-found]
 
     ok = True
     for protocol in (Protocol.RAOP, Protocol.AirPlay):
@@ -176,7 +176,7 @@ def main() -> int:
         parser.error('pass --host, or set AUDERA_SNAPSERVER_HOST in .env')
 
     try:
-        import pyatv  # noqa: F401  # ty: ignore[unresolved-import]
+        import pyatv  # noqa: F401  # ty: ignore[import-not-found]
     except ImportError:
         parser.error('pyatv is not installed — run this with `uv run --with pyatv python ...`')
 
