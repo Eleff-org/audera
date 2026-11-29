@@ -1,6 +1,7 @@
 """The Sources tab of the streamer app: turn each audio source on or off."""
 
 import asyncio
+import logging
 import time
 from typing import TYPE_CHECKING
 
@@ -10,7 +11,7 @@ from audera.dal import automations as automations_dal
 from audera.dal import sources as sources_dal
 from audera.domains import automations, household
 from audera.domains.sources import CATALOG, SourceDefinition, default_source, toggle
-from audera.errors import CommandError
+from audera.errors import CommandError, StorageError
 from audera.models.player import Player
 from audera.models.settings import Settings
 from audera.ui import components
@@ -26,9 +27,12 @@ from audera.ui.streamer.pages._shared import (
     status_dot,
     stream_state,
 )
+from audera.ui.streamer.pages.automations import READ_FAILED
 
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
+
+logger = logging.getLogger(__name__)
 
 # `sources_dal` is imported as a module so that `sources_dal.PATH` resolves at call time, which
 # lets the tests redirect it. `domains.sources.toggle` carries the same convention for
@@ -318,9 +322,15 @@ async def _unlock_plexamp_off(page: 'Page') -> bool:
     """Asks for the household passcode before PlexAmp turns off, when an automation is on.
 
     Returns `False` when the user cancels. Asks for no passcode when no automation is on, or when
-    no passcode is set. `_disable_source_write` turns off the automations with PlexAmp.
+    no passcode is set. Shows a notice, and asks as when an automation is on, when Audera cannot
+    read the automations. `_disable_source_write` turns off the automations with PlexAmp.
     """
-    if not automations.any_enabled(await asyncio.to_thread(automations_dal.get_all)):
+    try:
+        any_on = automations.any_enabled(await asyncio.to_thread(automations_dal.get_all))
+    except StorageError as exc:
+        notify_failure(READ_FAILED, exc)
+        any_on = True  # the file can hold an automation that is on
+    if not any_on:
         return True
     if not await asyncio.to_thread(household.has_passcode):
         return True
@@ -395,7 +405,10 @@ def _disable_source_write(
                 snap.set_group_stream(group.id, destination)
 
     if source.id == _plex.SOURCE_ID:
-        automations.turn_off_all()  # in the same write, so a Cancel in the disable dialog changes nothing
+        try:
+            automations.turn_off_all()  # in the same write, so a Cancel in the disable dialog changes nothing
+        except StorageError as exc:
+            logger.warning('PlexAmp turns off, but Audera could not turn off the automations: %s', exc)
     remaining = _record_disabled(source.id)
     toggle.apply(source, False, remaining)
     return True

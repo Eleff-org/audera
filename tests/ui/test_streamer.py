@@ -3328,3 +3328,35 @@ async def test_sources_tab_turning_off_plexamp_asks_for_the_passcode_and_turns_o
     await _settled(lambda: 'PlexAmp' not in sources_dal.get_enabled())
     assert not any(a.enabled for a in automations_dal.get_all())
     assert 'PlexAmp' not in sources_dal.get_enabled()
+
+
+def _corrupt_automations() -> None:
+    with open(os.path.join(automations_dal.PATH, automations_dal.FILE_NAME), 'w') as f:
+        f.write('{"automations": [')
+
+
+async def test_automations_page_editor_shows_a_notice_when_audera_cannot_read_the_automations(automations_ready, user: User):
+    """#112: the editor shows a notice and does not open, and the page does not hold its refreshes."""
+    Page().load()
+    await user.open('/automations')
+    user.find(marker='add-automation').click()
+    _corrupt_automations()
+    await _unlock(user)
+    await user.should_see('Audera could not read the automations')
+    assert _elements(user, marker='automation-name') == []
+    assert _page(user)._dialog_open is False
+
+
+async def test_sources_tab_turns_off_plexamp_when_audera_cannot_read_the_automations(
+    automations_ready, mock_stream_status, stub_systemctl, snapserver_conf, user: User
+):
+    """#112: Audera shows a notice, asks for the passcode, and then turns off PlexAmp."""
+    _corrupt_automations()
+    Page().load()
+    await user.open('/')
+    user.find('Sources').click()
+    user.find(marker='source-toggle-PlexAmp').click()
+    await user.should_see('Audera could not read the automations')
+    await _unlock(user)
+    await _settled(lambda: 'PlexAmp' not in sources_dal.get_enabled())
+    assert 'PlexAmp' not in sources_dal.get_enabled()

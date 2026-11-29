@@ -17,7 +17,7 @@ from audera.dal import automations as automations_dal
 from audera.dal import plex as plex_dal
 from audera.dal import sources as sources_dal
 from audera.domains import automations, household
-from audera.errors import CommandError
+from audera.errors import CommandError, StorageError
 from audera.models.automation import COLORS, DAYS, Automation, Color, Day
 from audera.models.plex import Playlist
 from audera.ui import components
@@ -36,6 +36,7 @@ EMPTY_MESSAGE = (
 )
 
 SETTINGS_URL = '/?tab=Settings'
+READ_FAILED = 'Audera could not read the automations'
 
 _PLAY_FOR = [15, 30, 45, 60, 90, 120, 180, 240]
 _FADES = {0: 'Off', 5: '5 min', 10: '10 min', 15: '15 min'}
@@ -179,9 +180,16 @@ async def _on_edit(page: 'Page', a: Automation | None) -> None:
 
 
 def _open_editor(page: 'Page', a: Automation | None) -> None:
-    """Opens the editor dialog. Save, Delete and Cancel close it. The playlist picker opens in the same dialog."""
+    """Opens the editor dialog. Save, Delete and Cancel close it. The playlist picker opens in the same dialog.
+
+    Shows a notice, and opens no editor, when Audera cannot read the automations.
+    """
+    try:
+        all_ = automations_dal.get_all()
+    except StorageError as exc:
+        notify_failure(READ_FAILED, exc)
+        return
     page._dialog_open = True
-    all_ = automations_dal.get_all()
     others = [other for other in all_ if a is None or other.id != a.id]
     state: dict = {
         'color': a.color if a else automations.next_color(all_),
