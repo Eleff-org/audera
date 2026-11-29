@@ -2471,7 +2471,7 @@ async def test_dsp_page_offloads_the_snapserver_read_off_the_event_loop(
             [({'marker': 'preset-loudness'}, 'Bands (2)'), ({'marker': 'preset-flat'}, 'Bands (0)')],
             id='flat-clears',
         ),
-        pytest.param([({'content': '+ Add band'}, 'Bands (1)')], id='add-appends-one'),
+        pytest.param([({'kind': ui.button, 'content': '+ Add band'}, 'Bands (1)')], id='add-appends-one'),
         pytest.param(
             [({'marker': 'preset-loudness'}, 'Bands (2)'), ({'content': 'Reset'}, 'Bands (0)')],
             id='reset-discards',
@@ -2508,7 +2508,7 @@ async def test_dsp_adding_band_reveals_chart(audera_home, mock_snapserver_with_c
     Page().load()
     await user.open('/player/abc123/dsp')
     await user.should_not_see(kind=ui.echart)
-    user.find(content='+ Add band').click()
+    user.find(kind=ui.button, content='+ Add band').click()
     await user.should_see(kind=ui.echart)
 
 
@@ -2634,7 +2634,7 @@ async def test_dsp_export_banner_shown_after_edit(audera_home, mock_snapserver_w
     _seed_dsp(DSPConfig(player_id='cfg1', preamp_db=-6.0, bands=[Band(id='b1', type='Peaking', freq=1000.0, gain=6.0, q=1.0)]))
     Page().load()
     await user.open('/player/abc123/dsp')
-    user.find(content='+ Add band').click()  # stage an edit so staged ≠ saved
+    user.find(kind=ui.button, content='+ Add band').click()  # stage an edit so staged ≠ saved
     await user.should_see('Bands (2)')
     user.find(marker='config-export').click()
     await user.should_see(marker='export-unsaved-banner')
@@ -2812,7 +2812,7 @@ async def test_dsp_band_editor_expand_add_band_reveals_controls(
     Page().load()
     await user.open('/player/abc123/dsp')
     await user.should_not_see(kind=ui.select)
-    user.find(content='+ Add band').click()
+    user.find(kind=ui.button, content='+ Add band').click()
     await user.should_see(kind=ui.select)  # the new band's editor auto-reveals — no second click
 
 
@@ -2822,7 +2822,7 @@ async def test_dsp_band_editor_dialog_add_band_opens_modal(
     _seed_band_editor(features.FF_DSP_BAND_EDITOR_DIALOG)
     Page().load()
     await user.open('/player/abc123/dsp')
-    user.find(content='+ Add band').click()
+    user.find(kind=ui.button, content='+ Add band').click()
     await user.should_see('Edit band')  # the new band's editor auto-opens as a modal
 
 
