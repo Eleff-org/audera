@@ -647,9 +647,16 @@ def _only(user: User, kind: type[_ElementT], marker: str) -> _ElementT:
     return elements.pop()
 
 
+def _status(element: ui.element) -> str:
+    """Returns a status element's word: a status dot's `aria-label`, or a label's text."""
+    return element.text if isinstance(element, ui.label) else element.props['aria-label']
+
+
 def _chip(user: User, source_id: str) -> str:
-    """Returns a source card's status-chip text."""
-    return _only(user, ui.label, f'source-status-{source_id}').text
+    """Returns a source card's status word, or `''` when the card shows none."""
+    found = _elements(user, marker=f'source-status-{source_id}')
+    assert len(found) <= 1
+    return _status(found[0]) if found else ''
 
 
 async def test_sources_tab_renders_a_card_per_catalog_entry(audera_home, mock_snapserver_empty, mock_stream_status, user: User):
@@ -755,7 +762,7 @@ async def test_sources_tab_adoption_never_overwrites_a_recorded_set(
 @pytest.mark.parametrize(
     ('seeded', 'plexamp_state', 'streams', 'source_id', 'expected'),
     [
-        pytest.param(('AirPlay',), 'inactive', {}, 'Spotify', 'disabled', id='not-enabled'),
+        pytest.param(('AirPlay',), 'inactive', {}, 'Spotify', '', id='not-enabled'),
         pytest.param(('AirPlay', 'PlexAmp'), 'unclaimed', {}, 'PlexAmp', 'setup required', id='setup-incomplete'),
         # A unit systemd has started but that has not bound its port yet gets its own word;
         # `setup required` would be false on a claimed device.
@@ -767,8 +774,8 @@ async def test_sources_tab_adoption_never_overwrites_a_recorded_set(
         pytest.param(('AirPlay', 'PlexAmp'), 'inactive', {}, 'PlexAmp', 'setup required', id='setup-inactive'),
         pytest.param(('AirPlay',), 'inactive', {'AirPlay': 'playing'}, 'AirPlay', 'playing', id='playing'),
         pytest.param(('AirPlay',), 'inactive', {'AirPlay': 'idle'}, 'AirPlay', 'idle', id='idle'),
-        # Snapserver's word for "the backend feeding this stream is not running", the same text
-        # step 1 renders for "the operator turned this source off".
+        # Snapserver's word for "the backend feeding this stream is not running". A source the
+        # user turned off shows no status at all (`not-enabled` above).
         pytest.param(('AirPlay',), 'inactive', {'AirPlay': 'disabled'}, 'AirPlay', 'disabled', id='stream-disabled'),
         pytest.param(('AirPlay',), 'inactive', {}, 'AirPlay', 'not running', id='no-stream'),
     ],
@@ -1056,8 +1063,11 @@ async def test_sources_tab_last_enabled_source_cannot_be_switched_off(
     Page().load()
     await user.open('/')
     user.find('Sources').click()
-    assert not _only(user, ui.switch, 'source-toggle-AirPlay').enabled
-    assert [tooltip.text for tooltip in _elements(user, kind=ui.tooltip)] == [index._LAST_SOURCE_MESSAGE]
+    switch = _only(user, ui.switch, 'source-toggle-AirPlay')
+    assert not switch.enabled
+    # Scoped to the switch, since each status dot also carries a tooltip.
+    tooltips = [t.text for t in _elements(user, kind=ui.tooltip) if t.props.get('target') == f'#{switch.html_id}']
+    assert tooltips == [index._LAST_SOURCE_MESSAGE]
 
 
 async def test_sources_tab_uncatalogued_id_does_not_count_toward_the_guard(
@@ -1520,13 +1530,12 @@ async def test_players_tab_chip_tint_tracks_the_status(
         mock_stream_status['Spotify'] = word
     Page().load()
     await user.open('/')
-    # A text colour and a 10 % tint of the same hue, matching the by-stream header's hue for the
-    # same word. `_stream_tint` spells its rungs out rather than parsing `_stream_state`'s class
-    # string, so this assertion keeps the two in agreement.
+    # A text colour and a 10 % tint of the same hue, matching the status dot's hue for the same
+    # word.
     chip = _stream_chip(user, 'abc123')
     assert f'text-{hue}-500' in chip._classes
     assert f'bg-{hue}-500/10' in chip._classes
-    assert f'text-{hue}-500' in index._stream_state('Spotify', mock_stream_status)[1]
+    assert index._stream_state('Spotify', mock_stream_status)[1] == hue
     # No Quasar colour on the same element. `ui.button`'s default `'primary'` renders as
     # `text-primary` at equal specificity, wins on stylesheet order, and leaves the chip
     # grey-navy on a coloured ground.
@@ -1604,21 +1613,28 @@ async def test_players_tab_orphan_stream_keeps_its_own_label(
 
 
 @pytest.mark.parametrize(
-    ('fixture', 'expected'),
+    'fixture',
     [
-        pytest.param('mock_snapserver_two_players', 'Stream', id='alone'),
-        pytest.param('mock_snapserver_shared_group', 'Stream (shared with 1 other player)', id='shared'),
+        pytest.param('mock_snapserver_two_players', id='alone'),
+        pytest.param('mock_snapserver_shared_group', id='shared'),
     ],
 )
-async def test_players_tab_stream_caption_names_the_blast_radius(
-    audera_home, mock_camilladsp, request, user: User, fixture, expected
-):
+async def test_players_tab_stream_caption_fits_one_line(audera_home, mock_camilladsp, request, user: User, fixture):
     request.getfixturevalue(fixture)
     Page().load()
     await user.open('/')
-    # Audera never merges clients into a group; a shared group comes from Snapweb. Moving one
-    # player then moves all, and the caption states that rather than the code preventing it.
-    assert _only(user, ui.label, 'player-stream-label-abc123').text == expected
+    # The card's caption stays one word on a phone. The move menu names a shared group
+    # (`test_players_tab_by_stream_menu_names_the_blast_radius`).
+    assert _only(user, ui.label, 'player-stream-label-abc123').text == 'Stream'
+
+
+async def test_players_tab_long_player_name_ends_in_an_ellipsis(
+    audera_home, mock_snapserver_two_players, mock_camilladsp, user: User
+):
+    Page().load()
+    await user.open('/')
+    # The name truncates rather than pushing the DSP and settings icons onto a second row.
+    assert 'truncate' in _only(user, ui.label, 'player-name-abc123')._classes
 
 
 async def test_players_tab_minimized_card_keeps_the_stream_chip_but_hides_the_slider(
@@ -1736,6 +1752,15 @@ def _headers(user: User) -> list[str]:
     return _entity_markers(user, marker='stream-header', prefix='stream-header-')
 
 
+def _layout(user: User) -> list[str]:
+    """Returns the by-stream headers' and player cards' per-entity markers, in render order."""
+    elements = _elements(user, marker='stream-header') + _elements(user, marker='player-card')
+    return [
+        next(m for m in element._markers if m.startswith(('stream-header-', 'player-card-')))
+        for element in sorted(elements, key=lambda element: element.id)
+    ]
+
+
 @pytest.mark.parametrize(
     'mode',
     [
@@ -1790,7 +1815,6 @@ async def test_players_tab_by_stream_shows_empty_streams(
     # An enabled source with nothing pointed at it still renders a section, which is the drop
     # target the move menu names.
     assert 'stream-header-AirPlay' in _headers(user)
-    assert _only(user, ui.label, 'stream-count-AirPlay').text == '0 players'
     await user.should_see(marker='stream-empty-AirPlay')
 
 
@@ -1884,13 +1908,13 @@ async def test_players_tab_by_stream_relayouts_on_assignment(
     _live(mock_stream_status, 'AirPlay')
     Page().load()
     await user.open('/')
-    assert _only(user, ui.label, 'stream-count-AirPlay').text == '1 player'
+    moved = ['stream-header-AirPlay', 'player-card-abc123', 'player-card-def456', 'stream-header-Spotify']
+    assert _layout(user) != moved
     user.find(marker='player-move-abc123-AirPlay').click()
-    await _settled(lambda: _only(user, ui.label, 'stream-count-AirPlay').text == '2 players')
     # Under the by-stream grouping the card's position is its assignment, so without a re-layout
     # it would sit under the wrong header for up to 10 s.
-    assert _only(user, ui.label, 'stream-count-AirPlay').text == '2 players'
-    assert _only(user, ui.label, 'stream-count-Spotify').text == '0 players'
+    await _settled(lambda: _layout(user) == moved)
+    assert _layout(user) == moved
 
 
 @pytest.mark.parametrize(
@@ -1911,7 +1935,7 @@ async def test_players_tab_by_stream_header_shows_snapservers_own_status_word(
     await user.open('/')
     # The last two rungs of the Sources chip ladder. 'disabled' and 'setup required' are not
     # rendered here, since this tab cannot act on them.
-    assert _only(user, ui.label, 'stream-status-Spotify').text == expected
+    assert _status(_only(user, ui.element, 'stream-status-Spotify')) == expected
 
 
 async def test_players_tab_by_stream_lists_every_connected_player_once(

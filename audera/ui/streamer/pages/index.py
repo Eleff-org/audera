@@ -296,37 +296,19 @@ def _setup_state(source: SourceDefinition) -> str | None:
         return _SETUP_REQUIRED
 
 
-def _source_status(
-    source: SourceDefinition,
-    enabled: list[str],
-    status: dict[str, str],
-    pending: str | None,
-) -> tuple[str, str]:
-    """Returns the status chip's `(text, classes)` for one source.
+def _status_dot(text: str, hue: str) -> ui.element:
+    """Returns a status dot in `hue`, with `text` as its tooltip and its `aria-label`.
 
     Parameters
     ----------
-    source: `audera.domains.sources.SourceDefinition`
-        The catalog entry being rendered.
-    enabled: `list[str]`
-        The enabled source ids.
-    status: `dict[str, str]`
-        Snapserver's status word per stream id, from `_stream_status`.
-    pending: `str | None`
-        The source's pending-setup label, or `None` when nothing is pending. `_setup_state(source)`,
-        resolved by the caller so the chip and the panel below it agree within a render.
+    text: `str`
+        The status word, from `_stream_state`.
+    hue: `str`
+        The Tailwind hue, from `_stream_state`.
     """
-    if source.id not in enabled:
-        return 'disabled', 'text-sm text-gray-500'
-    if pending:
-        return pending, 'text-sm text-amber-500'
-    if source.id in status:
-        # Snapserver's own vocabulary: `'playing'`, `'idle'`, or `'disabled'`, the last meaning its
-        # backend process is not feeding the stream. That is a different `'disabled'` from the one
-        # above, which means the operator turned the source off.
-        state = status[source.id]
-        return state, 'text-sm text-green-500' if state == 'playing' else 'text-sm text-gray-500'
-    return 'not running', 'text-sm text-red-500'
+    dot = ui.element('span').classes(f'inline-block w-2 h-2 rounded-full bg-{hue}-500')
+    dot.props(f'role=img aria-label="{text}"').tooltip(text)
+    return dot
 
 
 def _build_source_card(
@@ -349,8 +331,8 @@ def _build_source_card(
         Snapserver's status word per stream id, from `_stream_status`.
     """
     is_enabled = source.id in enabled
+    # Resolved once, so the card's status and the setup panel below it agree within a render.
     pending = _setup_state(source) if is_enabled else None
-    text, classes = _source_status(source, enabled, status, pending)
     # The "at least one enabled" guard as an affordance: the last switch is disabled before the
     # click rather than refused afterwards. `_toggle_source` and `_disable_source` re-check it.
     is_last = is_enabled and len(enabled) == 1
@@ -361,7 +343,12 @@ def _build_source_card(
         with ui.row().classes('items-center justify-between w-full'):
             with ui.row().classes('items-center gap-2'):
                 ui.label(source.label).classes('font-medium')
-                ui.label(text).classes(classes).mark(f'source-status-{source.id}')
+                # A source the user turned off shows no status. A pending setup stays a word,
+                # since it asks the user to act.
+                if pending:
+                    ui.label(pending).classes('text-sm text-amber-500').mark(f'source-status-{source.id}')
+                elif is_enabled:
+                    _status_dot(*_stream_state(source.id, status)).mark(f'source-status-{source.id}')
             with ui.row().classes('items-center gap-2'):
                 spinner = ui.spinner(size='sm')
                 spinner.set_visibility(False)
@@ -762,9 +749,9 @@ def _assignment(
 
 
 def _stream_caption(siblings: int) -> str:
-    """Returns the stream control's caption, naming the players a move would affect.
+    """Returns the move menu's caption, naming the players a move would affect.
 
-    Shared by both groupings so the wording cannot drift. `siblings` is non-zero only where Snapweb
+    The menu is the one place that names the group, and both groupings open it. `siblings` is non-zero only where Snapweb
     merged clients into one group, in which case moving one player moves all of them.
 
     Parameters
@@ -778,11 +765,11 @@ def _stream_caption(siblings: int) -> str:
 
 
 def _stream_state(stream_id: str, status: dict[str, str]) -> tuple[str, str]:
-    """Returns a stream header's status `(text, classes)`, or `('', '')` for the unassigned
-    section.
+    """Returns a stream's status `(text, hue)`, or `('', '')` for the unassigned section.
 
-    The last two rungs of the Sources chip ladder. Not shared with `_source_status`, which also
-    answers "is it enabled" and "is setup done", neither of which this tab can act on.
+    Snapserver's own vocabulary: `'playing'`, `'idle'`, or `'disabled'`, the last meaning its
+    backend process is not feeding the stream, plus `'not running'` when Snapserver has no such
+    stream. The hue is a Tailwind color name, rendered at 500.
 
     Parameters
     ----------
@@ -796,8 +783,8 @@ def _stream_state(stream_id: str, status: dict[str, str]) -> tuple[str, str]:
         return '', ''
     if stream_id in status:
         state = status[stream_id]
-        return state, 'text-sm text-green-500' if state == 'playing' else 'text-sm text-gray-500'
-    return 'not running', 'text-sm text-red-500'
+        return state, 'green' if state == 'playing' else 'gray'
+    return 'not running', 'red'
 
 
 def _stream_tint(source_id: str, status: dict[str, str]) -> str:
@@ -808,9 +795,8 @@ def _stream_tint(source_id: str, status: dict[str, str]) -> str:
     which only the by-player layout can render. The tint makes liveness readable down a stack of
     cards without a second word on every row.
 
-    Spelled out rather than derived from `_stream_state`'s class string, which would couple the
-    chip to the spelling of a colour token; `test_players_tab_chip_tint_tracks_the_status` holds
-    the two in agreement.
+    `test_players_tab_chip_tint_tracks_the_status` holds the hues in agreement with
+    `_stream_state`'s.
 
     Parameters
     ----------
@@ -989,14 +975,9 @@ def _build_stream_section(
                 .classes('font-medium')
                 .mark(f'stream-header stream-header-{section_id}')
             )
-            text, classes = _stream_state(stream_id, status)
+            text, hue = _stream_state(stream_id, status)
             if text:
-                ui.label(text).classes(classes).mark(f'stream-status-{section_id}')
-            (
-                ui.label(f'{len(members)} player{"" if len(members) == 1 else "s"}')
-                .classes('text-sm text-gray-500')
-                .mark(f'stream-count-{section_id}')
-            )
+                _status_dot(text, hue).mark(f'stream-status-{section_id}')
 
         if not members:
             with ui.card().classes('w-full mb-2'):
@@ -1048,8 +1029,9 @@ def _build_player_card(
     # single card.
     with ui.card().classes('w-full mb-2').mark(f'player-card player-card-{client.id}'):
         mute_cb = None
-        with ui.row().classes('items-center justify-between w-full'):
-            with ui.row().classes('items-center gap-2'):
+        # No wrap, so a long name ends in "…" rather than pushing the icons onto a second row.
+        with ui.row(wrap=False).classes('items-center justify-between w-full'):
+            with ui.row(wrap=False).classes('items-center gap-2 min-w-0'):
                 if FF_DISABLED_VS_MUTE:
                     # Marked so a test can address this switch alone: the Sources tab renders one
                     # switch per catalogued source, and `user.find(kind=ui.switch)` clicks every
@@ -1060,10 +1042,10 @@ def _build_player_card(
                 # A disabled player's name is grayed out to reinforce the "disabled" state; its
                 # controls stay live since muting is an audio-output decision, not a configuration
                 # lock — the player still needs to be configurable for when it's re-enabled.
-                name_label = ui.label(client.name).classes('font-medium')
+                name_label = ui.label(client.name).classes('font-medium truncate').mark(f'player-name-{client.id}')
                 if minimized:
                     name_label.classes('text-gray-400')
-            with ui.row().classes('items-center gap-2'):
+            with ui.row(wrap=False).classes('items-center gap-2 shrink-0'):
                 if not FF_DISABLED_VS_MUTE:
                     mute_cb = ui.checkbox(
                         'Mute', value=client.muted, on_change=lambda e: _on_mute_change(page, client.id, e.value)
@@ -1152,11 +1134,7 @@ def _build_stream_chip(page: 'Page', client: Player, assignment: _Assignment, st
         tip.set_text(_stream_summary(source_id, status))
 
     with ui.row(wrap=False).classes('items-center gap-4 w-full'):
-        (
-            ui.label(_stream_caption(assignment.siblings))
-            .classes('text-xs text-gray-500 shrink-0 whitespace-nowrap')
-            .mark(f'player-stream-label-{client.id}')
-        )
+        (ui.label('Stream').classes('text-xs text-gray-500 shrink-0 whitespace-nowrap').mark(f'player-stream-label-{client.id}'))
         # A `ui.button` rather than a bare `div`, so the refusal below can use `set_enabled(False)`
         # rather than a hand-rolled pointer-events class. `color=None` because the default
         # `'primary'` renders as Quasar's `text-primary`, which sits on the same element as the
@@ -1297,8 +1275,8 @@ def _build_move_menu_item(
     with ui.menu_item().mark(f'player-move-{client.id}-{source_id}') as item:
         with ui.row(wrap=False).classes('items-center justify-between gap-4 w-full'):
             ui.label(label)
-            text, classes = _stream_state(source_id, status)
-            ui.label(text).classes(classes).mark(f'player-move-status-{client.id}-{source_id}')
+            text, hue = _stream_state(source_id, status)
+            ui.label(text).classes(f'text-sm text-{hue}-500').mark(f'player-move-status-{client.id}-{source_id}')
     item.set_enabled(False)
 
 
