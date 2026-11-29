@@ -3,7 +3,7 @@
 from dotenv import load_dotenv
 from nicegui import Client, app, context, ui
 
-from audera.ui.streamer.pages import automations, dsp, index, settings
+from audera.ui.streamer.pages import automations, dsp, index, settings, sources
 from audera.ui.streamer.pages._clients import _load_settings
 
 load_dotenv()
@@ -46,7 +46,7 @@ class Page:
         # in-place upgrade does not rewrite the conf from a set that contradicts the device.
         # No-ops once a set has been recorded. Here rather than in `__init__` because it is a
         # blocking Snapserver read that belongs to the process, not to a page load.
-        index.adopt_running_sources(self)
+        sources.adopt_running_sources(self)
 
         ui.page('/')(_index)
         ui.page('/player/{player_id}/dsp')(_dsp)
@@ -73,7 +73,7 @@ class Page:
 
     @ui.refreshable
     def _build_sources_tab(self) -> None:
-        index.build_sources_tab(self)
+        sources.build_sources_tab(self)
 
     @ui.refreshable
     def _build_settings_tab(self) -> None:

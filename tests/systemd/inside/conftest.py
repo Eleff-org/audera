@@ -30,7 +30,7 @@ from audera.clients import SnapserverClient
 from audera.dal import sources as sources_dal
 from audera.models.player import Group, Player
 from audera.ui.streamer import commands
-from audera.ui.streamer.pages import index
+from audera.ui.streamer.pages import sources
 from audera.ui.streamer.pages._clients import _load_settings
 from tests.helpers import poll_until
 
@@ -91,7 +91,7 @@ WRITTEN_UNITS = conf.STREAMER_UNITS
 _PROVISION_TIMEOUT: float = 120
 
 # How long to let a restarted Snapserver take to answer. The handler under test has its own, shorter
-# budget in `index._READY_TIMEOUT`, left at its real value; this one only has to be long enough that a
+# budget in `sources._READY_TIMEOUT`, left at its real value; this one only has to be long enough that a
 # slow container is not reported as a broken Snapserver.
 _SNAPSERVER_TIMEOUT: float = 60
 
@@ -277,7 +277,7 @@ def await_process_tree(pid: int, timeout: float = 5) -> dict[int, str]:
 def stream_status() -> dict[str, str]:
     """Returns Snapserver's own status word per stream id, or `{}` when it is unreachable.
 
-    `index._stream_status` reads the same thing through `page.settings`, and the tests do not call it,
+    `sources._stream_status` reads the same thing through `page.settings`, and the tests do not call it,
     since the assertion is about what the server is serving and must not be routed through the module
     whose ordering is under test.
     """
@@ -297,7 +297,7 @@ def groups() -> list[Group]:
 
     `stream_status`' counterpart for the other half of the ownership split: Snapcast owns which stream
     a group listens to, persisted in its own `server.json`, so a test asserting where a listener ended
-    up has to ask the server rather than `index._reassign_groups`' own client.
+    up has to ask the server rather than `sources._reassign_groups`' own client.
     """
     try:
         return SnapserverClient(host='127.0.0.1', port=audera.SNAPSERVER_PORT).get_groups()
@@ -358,7 +358,7 @@ def sampling_main_pid(unit: str, interval: float = 0.01) -> Generator[list[int]]
     make the sequence's length a function of how often the sampler landed mid-restart.
 
     The interval has to stay well under the life of one Snapserver instance, which is a restart plus
-    `index._await_snapserver`'s first successful poll, hundreds of milliseconds. `systemctl show` paces
+    `sources._await_snapserver`'s first successful poll, hundreds of milliseconds. `systemctl show` paces
     the loop above the nominal interval and releases the GIL, so the sampler does not contend with the
     handler it is watching.
     """
@@ -504,7 +504,7 @@ def listening_player(provisioned) -> Iterator[str]:
     the protocol and nothing else: no unit, no ALSA, nothing for the leak probes to attribute.
 
     A group is the one thing a client-less Snapserver cannot produce. Without it `get_groups()` answers
-    `[]`, so `index._reassign_groups` loops over nothing and every test that passes a destination
+    `[]`, so `sources._reassign_groups` loops over nothing and every test that passes a destination
     asserts only that no exception was raised.
 
     `--player stdout` rather than `file`, matching `tests/docker/snapserver/entrypoint.sh`.
@@ -557,7 +557,7 @@ def notifications(monkeypatch) -> list[tuple[str, str]]:
     def _notify(message: str, *args, **kwargs) -> None:
         captured.append((str(message), str(kwargs.get('type', ''))))
 
-    monkeypatch.setattr(index.ui, 'notify', _notify)
+    monkeypatch.setattr(sources.ui, 'notify', _notify)
     return captured
 
 
@@ -574,7 +574,7 @@ class _Refreshable:
 class _PageStub:
     """The `page` the handlers read, without the `Page` that would provision itself.
 
-    Not the real `Page`: `Page.load()` calls `index.adopt_running_sources`, which writes
+    Not the real `Page`: `Page.load()` calls `sources.adopt_running_sources`, which writes
     `sources.json` from the streams Snapserver is currently serving, so inside this container it would
     record an enabled set from the previous test's conf before the current test's first line ran.
 

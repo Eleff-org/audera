@@ -271,7 +271,7 @@ def test_provisioning_seeds_no_enabled_set():
     degrades to `DEFAULT_ENABLED`, the same constant the conf was rendered from and the units were moved
     to match.
 
-    Seeding the file would break `index.adopt_running_sources`, which tells an unrecorded device from one
+    Seeding the file would break `sources.adopt_running_sources`, which tells an unrecorded device from one
     whose operator chose exactly `DEFAULT_ENABLED` by the file's absence alone.
     """
     assert sources_dal.is_recorded() is False, 'provisioning wrote an enabled set, so adoption can no longer tell'
@@ -282,7 +282,7 @@ def test_the_mdns_helper_the_unit_names_is_installed_and_executable():
     """`plexamp-mdns.service`'s `ExecStart` target is installed and executable.
 
     The helper is rendered by `render_plexamp_mdns_helper` alongside the units because
-    `index._enable_source(PlexAmp)` runs `enable --now plexamp-mdns`, and a host carrying the unit but not
+    `sources._enable_source(PlexAmp)` runs `enable --now plexamp-mdns`, and a host carrying the unit but not
     its `ExecStart` target fails that step: the unit starts, `/usr/local/bin/plexamp-mdns.sh` is not there,
     systemd reports `status=203/EXEC`, and `plexamp.local` is never published.
 

@@ -42,7 +42,7 @@ from audera.models.settings import Settings
 from audera.services import system
 from audera.ui import components, features
 from audera.ui.streamer import broker, commands
-from audera.ui.streamer.pages import Page, _shared, current, index
+from audera.ui.streamer.pages import Page, _shared, current, index, sources
 from audera.ui.streamer.pages import dsp as dsp_page
 from audera.ui.streamer.pages.dsp import _band_summary
 
@@ -568,7 +568,7 @@ def stub_systemctl(monkeypatch):
     the seam is replaced with a no-op that reports success. Patched at `audera.services.system`,
     which keeps the gate out of the path without patching `platform.NAME` or `subprocess`.
     `system.is_active` is left alone, since PlexAmp's state comes from
-    `streamer_plex._plexamp_state`, the level `index._SETUP_FLOWS` captured at import time.
+    `streamer_plex._plexamp_state`, the level `sources._SETUP_FLOWS` captured at import time.
 
     Everything either side of the seam runs for real, so the enabled set these tests read back and
     the conf bytes they read off disk are the ones the page produced. What the seam's argv does is
@@ -578,7 +578,7 @@ def stub_systemctl(monkeypatch):
     otherwise spend the readiness budget waiting on a `mock_stream_status` that stays empty. The
     wait's own behaviour is asserted by the tests that re-patch it.
     """
-    monkeypatch.setattr(index, '_READY_TIMEOUT', 0.0)
+    monkeypatch.setattr(sources, '_READY_TIMEOUT', 0.0)
 
     def _systemctl(*args: str, check: bool = True) -> subprocess.CompletedProcess:
         return subprocess.CompletedProcess(['systemctl', *args], 0, '', '')
@@ -815,7 +815,7 @@ async def test_sources_tab_chip_ladder(
 def test_plex_records_its_completion_against_the_catalogued_source():
     """The id the claim flow records under is the id the card reads back.
 
-    `_plex` states the id and `index._setup_state` keys on `source.id`, so a mismatch records a
+    `_plex` states the id and `sources._setup_state` keys on `source.id`, so a mismatch records a
     completion nothing reads and re-offers the claim forever. `setup='plex_claim'` ties the flow
     to the entry, so it is read from there rather than restated.
     """
@@ -1099,7 +1099,7 @@ async def test_sources_tab_last_enabled_source_cannot_be_switched_off(
     assert not switch.enabled
     # Scoped to the switch, since each status dot also carries a tooltip.
     tooltips = [t.text for t in _elements(user, kind=ui.tooltip) if t.props.get('target') == f'#{switch.html_id}']
-    assert tooltips == [index._LAST_SOURCE_MESSAGE]
+    assert tooltips == [sources._LAST_SOURCE_MESSAGE]
 
 
 async def test_sources_tab_uncatalogued_id_does_not_count_toward_the_guard(
@@ -1126,7 +1126,7 @@ async def test_sources_tab_disabling_a_stale_last_source_never_renders_a_conf(
     # `render_snapserver()`'s `ValueError`.
     _seed_sources('AirPlay')
     user.find(marker='source-toggle-AirPlay').click()
-    await user.should_see(index._LAST_SOURCE_MESSAGE)
+    await user.should_see(sources._LAST_SOURCE_MESSAGE)
     assert sources_dal.get_enabled() == ['AirPlay']
     assert not snapserver_conf.exists()
 
@@ -1151,8 +1151,8 @@ async def test_sources_tab_enable_waits_for_snapserver_before_repainting_the_chi
     """`systemctl restart` returns once systemd has forked snapserver, before it is serving."""
     _seed_sources('AirPlay')
 
-    monkeypatch.setattr(index, '_READY_TIMEOUT', 5.0)
-    monkeypatch.setattr(index, '_READY_INTERVAL', 0.01)
+    monkeypatch.setattr(sources, '_READY_TIMEOUT', 5.0)
+    monkeypatch.setattr(sources, '_READY_INTERVAL', 0.01)
 
     Page().load()
     await user.open('/')
@@ -1213,13 +1213,13 @@ async def test_sources_tab_activation_repaints_nothing_during_a_claim(
     audera_home, mock_snapserver_empty, monkeypatch, user: User
 ):
     reads: list[int] = []
-    original = index._stream_status
+    original = sources._stream_status
 
     def _counting_stream_status(page):
         reads.append(1)
         return original(page)
 
-    monkeypatch.setattr(index, '_stream_status', _counting_stream_status)
+    monkeypatch.setattr(sources, '_stream_status', _counting_stream_status)
     _seed_sources('AirPlay')
     Page().load()
     await user.open('/')
@@ -1454,7 +1454,7 @@ async def test_sources_tab_toggle_warns_that_playback_is_interrupted(
     await user.open('/')
     user.find('Sources').click()
     user.find(marker=f'source-toggle-{source_id}').click()
-    await user.should_see(index._INTERRUPTION_MESSAGE)
+    await user.should_see(sources._INTERRUPTION_MESSAGE)
 
 
 # --- Players tab: stream assignment ------------------------------------------------------
