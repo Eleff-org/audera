@@ -120,14 +120,15 @@ def _move_back(previous_streams: dict[str, str], snap: SnapserverClient) -> None
             snap.set_group_stream(groups[player_id], stream_id)
 
 
-def release(a: Automation, player_id: str, snap: SnapserverClient) -> None:
-    """Lets `player_id` leave the run of `a`, after the household passcode.
+def release(automation_id: str, player_id: str, snap: SnapserverClient) -> None:
+    """Lets `player_id` leave the run of the automation `automation_id`, after the household passcode.
 
     A muted player is unmuted. A player that plays the run leaves the run's group and stays on
     PlexAmp, where the user can move it.
     """
-    run = a.run
-    if run is None or player_id in run.released_ids:
+    a = next((a for a in automations_dal.get_all() if a.id == automation_id), None)
+    run = a.run if a else None
+    if a is None or run is None or player_id in run.released_ids:
         return
     _save(a, run.model_copy(update={'released_ids': [*run.released_ids, player_id]}))
     if player_id in run.muted_ids:

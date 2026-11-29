@@ -1,14 +1,21 @@
 """The Players tab of the streamer app: each player card, its stream, its volume and its settings."""
 
+import asyncio
 from typing import TYPE_CHECKING, Callable, NamedTuple
 
 from nicegui import ui
+from nicegui.elements.mixins.disableable_element import DisableableElement
 
+from audera.dal import automations as automations_dal
+from audera.domains import automations, household
+from audera.domains.automations import run, timeline
 from audera.domains.sources import attachable
 from audera.errors import CommandError
+from audera.models.automation import Automation
 from audera.models.player import Player
-from audera.ui import features
+from audera.ui import components, features
 from audera.ui.streamer import broker, commands
+from audera.ui.streamer.pages import _plex
 from audera.ui.streamer.pages._clients import _camilladsp, _snapserver
 from audera.ui.streamer.pages._shared import (
     apply_volume,
@@ -59,11 +66,18 @@ class _Assignment(NamedTuple):
     siblings: `int`
         The other connected players sharing this player's group. Always `0` for anything Audera
         creates; non-zero only where Snapweb merged clients into one group.
+    in_use_by: `audera.models.automation.Automation | None`
+        The automation that uses this player, from `automations.players_in_use`. Every control on
+        the card is disabled but the automation chip.
+    playing: `audera.models.automation.Automation | None`
+        The automation that plays now, which uses PlexAmp, from `automations.playing`.
     """
 
     stream_id: str
     destinations: dict[str, str]
     siblings: int
+    in_use_by: Automation | None = None
+    playing: Automation | None = None
 
 
 def _group_streams_from_hub() -> dict[str, str]:
@@ -79,6 +93,7 @@ def _assignment(
     clients: list[Player],
     streams: dict[str, str],
     enabled: list[str],
+    all_automations: list[Automation],
 ) -> _Assignment:
     """Returns one player's `_Assignment`. Pure; every input is already fetched.
 
@@ -92,6 +107,8 @@ def _assignment(
         The stream id per group id, from `_group_streams`.
     enabled: `list[str]`
         The enabled source ids, from `enabled_ids`.
+    all_automations: `list[audera.models.automation.Automation]`
+        Every automation, from `_automations`.
     """
     stream_id = streams.get(client.group_id, '') if client.group_id else ''
 
@@ -105,7 +122,18 @@ def _assignment(
     # Connected only, matching the tab's own contents, so the caption does not name a player that
     # appears nowhere on screen.
     siblings = sum(1 for other in clients if other.connected and other.id != client.id and other.group_id == client.group_id)
-    return _Assignment(stream_id, destinations, siblings if client.group_id else 0)
+    in_use_by = automations.players_in_use(all_automations).get(client.id)
+    return _Assignment(
+        stream_id, destinations, siblings if client.group_id else 0, in_use_by, automations.playing(all_automations)
+    )
+
+
+def _automations() -> list[Automation]:
+    """Returns every automation, or `[]` when Audera cannot read them, so the tab still renders."""
+    try:
+        return automations_dal.get_all()
+    except CommandError:
+        return []
 
 
 def _stream_caption(siblings: int) -> str:
@@ -256,7 +284,8 @@ def build_players_tab(page: 'Page') -> None:
 
     FF_GROUPING_BY_STREAM = features.flag_enabled(page.settings, features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_STREAM)
     enabled = enabled_ids()
-    assignments = {c.id: _assignment(c, clients, streams, enabled) for c in connected_clients}
+    all_automations = _automations()
+    assignments = {c.id: _assignment(c, clients, streams, enabled, all_automations) for c in connected_clients}
 
     if not FF_GROUPING_BY_STREAM:
         for client in connected_clients:
@@ -307,6 +336,10 @@ def _build_stream_section(
             text, hue = stream_state(stream_id, status)
             if text:
                 status_dot(text, hue).mark(f'stream-status-{section_id}')
+            in_use = [client for client in members if assignments[client.id].in_use_by is not None]
+            if in_use:
+                ui.space()
+                _build_automation_chip(page, in_use, assignments[in_use[0].id].in_use_by).mark(f'stream-automation-{section_id}')
 
         if not members:
             with ui.card().classes('w-full mb-2'):
@@ -356,7 +389,8 @@ def _build_player_card(
 
     # Two markers: the shared one lets a test count the whole tab, the per-client one addresses a
     # single card.
-    with ui.card().classes('w-full mb-2').mark(f'player-card player-card-{client.id}'):
+    stream_row = None
+    with ui.card().classes('w-full mb-2').mark(f'player-card player-card-{client.id}') as card:
         mute_cb = None
         # No wrap, so a long name ends in "…" rather than pushing the icons onto a second row.
         with ui.row(wrap=False).classes('items-center justify-between w-full'):
@@ -408,21 +442,29 @@ def _build_player_card(
         # Stream reassignment stays available on a disabled card; only the volume slider row
         # (meaningless for a muted player) is skipped below.
         if not by_stream:
-            _build_stream_chip(page, client, assignment, status)
+            stream_row = _build_stream_chip(page, client, assignment, status)
 
-        if minimized:
-            return
+        if not minimized:
+            with ui.row(wrap=False).classes('items-center gap-4 w-full'):
+                slider = _build_volume_controls(page, client.id, volume, client.host)
+                # Not bound when the volume is unknown or the player is in use: `bind_enabled_from`
+                # would re-enable the slider as soon as the player reads unmuted, undoing a
+                # `set_enabled(False)`.
+                if mute_cb is not None and volume is not None and assignment.in_use_by is None:
+                    slider.bind_enabled_from(mute_cb, 'value', backward=lambda v: not v)
 
-        with ui.row(wrap=False).classes('items-center gap-4 w-full'):
-            slider = _build_volume_controls(page, client.id, volume, client.host)
-            # Not bound when the volume is unknown: `bind_enabled_from` would re-enable the slider
-            # as soon as the player reads unmuted, undoing the `set_enabled(False)` that
-            # `_build_volume_controls` applied.
-            if mute_cb is not None and volume is not None:
-                slider.bind_enabled_from(mute_cb, 'value', backward=lambda v: not v)
+    if assignment.in_use_by is not None:
+        # A player in use: every control on the card is disabled, settings too, since latency and
+        # the Snapcast volume change the sound. The automation chip is the one way in.
+        for element in card.descendants():
+            if isinstance(element, DisableableElement):
+                element.set_enabled(False)
+        if stream_row is not None:
+            with stream_row:
+                _build_automation_chip(page, [client], assignment.in_use_by).mark(f'player-automation-{client.id}')
 
 
-def _build_stream_chip(page: 'Page', client: Player, assignment: _Assignment, status: dict[str, str]) -> None:
+def _build_stream_chip(page: 'Page', client: Player, assignment: _Assignment, status: dict[str, str]) -> ui.row:
     """Renders the `Stream ( AirPlay 2 ⌄ )` row, the by-player grouping's assignment affordance.
 
     Rendered unconditionally (unlike the volume slider row below it), so stream reassignment
@@ -462,7 +504,7 @@ def _build_stream_chip(page: 'Page', client: Player, assignment: _Assignment, st
         tint = moved
         tip.set_text(_stream_summary(source_id, status))
 
-    with ui.row(wrap=False).classes('items-center gap-4 w-full'):
+    with ui.row(wrap=False).classes('items-center gap-4 w-full') as row:
         ui.label('Stream').classes('text-xs text-gray-500 shrink-0 whitespace-nowrap').mark(f'player-stream-label-{client.id}')
         # A `ui.button` rather than a bare `div`, so the refusal below can use `set_enabled(False)`
         # rather than a hand-rolled pointer-events class. `color=None` because the default
@@ -489,6 +531,7 @@ def _build_stream_chip(page: 'Page', client: Player, assignment: _Assignment, st
 
     if refusal:
         chip.set_enabled(False)
+    return row
 
 
 def _build_move_button(
@@ -557,7 +600,8 @@ def _build_move_menu(
         # menu reads as clickable.
         ui.label(_stream_caption(assignment.siblings)).classes('px-4 py-2 text-xs text-gray-500')
         for id, label in _move_destinations(assignment).items():
-            _build_move_menu_item(client, id, label, status, on_move)
+            in_use_by = assignment.playing.name if assignment.playing and id == _plex.SOURCE_ID else ''
+            _build_move_menu_item(client, id, label, status, on_move, in_use_by)
 
     # The menu's own open state, so the 10 s poll cannot destroy an open menu mid-interaction. One
     # event covers both open and close. Every path that refreshes must clear the flag first: left
@@ -577,6 +621,7 @@ def _build_move_menu_item(
     label: str,
     status: dict[str, str],
     on_move: Callable[[str], object],
+    in_use_by: str = '',
 ) -> None:
     """Renders one destination row of a move menu.
 
@@ -596,17 +641,65 @@ def _build_move_menu_item(
         Snapserver's status word per stream id, from `_stream_status`.
     on_move: `Callable[[str], object]`
         What the row does with `source_id` when clicked, from `_build_move_menu`.
+    in_use_by: `str`
+        The name of the automation that uses the destination, such as "Wake up", or `''`.
     """
-    if attachable(source_id, status):
+    if attachable(source_id, status) and not in_use_by:
         ui.menu_item(label, on_click=lambda: on_move(source_id)).mark(f'player-move-{client.id}-{source_id}')
         return
 
     with ui.menu_item().mark(f'player-move-{client.id}-{source_id}') as item:
         with ui.row(wrap=False).classes('items-center justify-between gap-4 w-full'):
             ui.label(label)
-            text, hue = stream_state(source_id, status)
+            text, hue = (f'in use by {in_use_by}', 'gray') if in_use_by else stream_state(source_id, status)
             ui.label(text).classes(f'text-sm text-{hue}-500').mark(f'player-move-status-{client.id}-{source_id}')
     item.set_enabled(False)
+
+
+def _build_automation_chip(page: 'Page', in_use: list[Player], a: Automation | None) -> ui.button:
+    """Returns the chip "Wake up until 7:30 AM" in the automation's color, which lets a player leave the run.
+
+    One player opens the passcode dialog for it. More players, under the PlexAmp header, open a
+    menu of the players first.
+    """
+    assert a is not None and a.run is not None
+    until = automations.clock(timeline.ends_at(a, a.run.started_at))
+    chip = (
+        ui.button(color=None)
+        .props('flat dense no-caps')
+        .classes('rounded-full px-3 py-1 text-sm')
+        .style(f'color: var(--auto-{a.color}); background: var(--auto-{a.color}-wash)')
+    )
+    with chip, ui.row(wrap=False).classes('items-center gap-1'):
+        ui.icon('lock').classes('text-base')
+        ui.label(f'{a.name} until {until}')
+    if len(in_use) == 1:
+        chip.on_click(lambda: _on_release(page, in_use[0], a, until))
+        return chip
+    with chip, ui.menu():
+        ui.label('Change a player').classes('px-4 py-2 text-xs text-gray-500')
+        for client in in_use:
+            ui.menu_item(client.name, on_click=lambda c=client: _on_release(page, c, a, until)).mark(
+                f'player-release-{client.id}'
+            )
+    return chip
+
+
+async def _on_release(page: 'Page', client: Player, a: Automation, until: str) -> None:
+    """Asks for the household passcode, then lets `client` leave the run of `a`."""
+    if await asyncio.to_thread(household.has_passcode):
+        page._dialog_open = True
+        try:
+            body = f'{a.name} plays on {client.name} until {until}. Enter the household passcode to change {client.name}.'
+            if not await components.passcode.ask(client.name, body):
+                return
+        finally:
+            close_dialog(page)
+    try:
+        await commands.get().submit(run.release, a.id, client.id, _snapserver(page.settings))
+    except CommandError as exc:
+        notify_failure(f'Could not change {client.name}', exc)
+    page._build_players_tab.refresh()
 
 
 async def _on_stream_change(page: 'Page', client: Player, stream_id: str, refresh: bool) -> bool:

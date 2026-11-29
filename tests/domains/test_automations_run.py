@@ -290,7 +290,7 @@ def test_a_failed_manual_start_puts_everything_back(house):
 def test_a_released_player_leaves_the_run_and_stays_where_it_is(house, player_id):
     snap, plexamp, plex = house
     run.tick(_at(0), snap, plexamp, plex)
-    run.release(_wake(), player_id, snap)
+    run.release('wake', player_id, snap)
 
     wake = _wake()
     assert wake.run is not None and player_id in wake.run.released_ids

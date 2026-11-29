@@ -3428,3 +3428,74 @@ async def test_settings_tab_automations_row_shows_the_automation_that_plays(auto
     await user.should_see('Wake up is playing')
     await commands.get().submit(automations_dal.save, _wake_up())
     await user.should_see('Wake up plays next')
+
+
+@pytest.fixture
+def living_room_in_use(automations_ready, mock_stream_status, monkeypatch):
+    """Living Room plays Wake up on PlexAmp, and Kitchen listens to AirPlay."""
+    groups = [
+        Group(id='g1', name='', client_ids=['abc123'], stream_id='PlexAmp'),
+        Group(id='g2', name='', client_ids=['def456'], stream_id='AirPlay'),
+    ]
+    _mock_groups(monkeypatch, _two_clients('g1', 'g2'), groups, stream_status=mock_stream_status)
+    _live(mock_stream_status, 'AirPlay', 'PlexAmp')
+    automations_dal.save(_playing())
+
+
+def _released() -> list[str]:
+    wake = automations_dal.get_all()[0].run
+    assert wake is not None
+    return wake.released_ids
+
+
+def _enabled(user: User, marker: str) -> bool:
+    return _only(user, ui.button, marker).enabled
+
+
+async def test_players_tab_by_stream_shows_the_automation_chip_and_disables_the_player_in_use(living_room_in_use, user: User):
+    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_STREAM)
+    Page().load()
+    await user.open('/')
+    await user.should_see('Wake up until 7:30 AM')
+    assert _elements(user, marker='stream-automation-PlexAmp')
+    for control in ('player-dsp', 'player-settings', 'player-move'):
+        assert not _enabled(user, f'{control}-abc123')
+        assert _enabled(user, f'{control}-def456')
+    assert not _only(user, ui.slider, 'player-volume-abc123').enabled
+
+
+async def test_players_tab_by_player_keeps_the_stream_chip_disabled_beside_the_automation_chip(living_room_in_use, user: User):
+    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
+    Page().load()
+    await user.open('/')
+    await user.should_see(marker='player-automation-abc123')
+    assert not _enabled(user, 'player-stream-abc123')
+    assert _enabled(user, 'player-automation-abc123')
+    assert _elements(user, marker='player-automation-def456') == []
+
+
+async def test_players_tab_move_menu_greys_plexamp_in_use(living_room_in_use, user: User):
+    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
+    Page().load()
+    await user.open('/')
+    user.find(marker='player-stream-def456').click()
+    await user.should_see(marker='player-move-status-def456-PlexAmp')
+    assert _only(user, ui.label, 'player-move-status-def456-PlexAmp').text == 'in use by Wake up'
+    assert not _only(user, ui.menu_item, 'player-move-def456-PlexAmp').enabled
+
+
+@pytest.mark.parametrize('digits', ['0000', '2580'])
+async def test_players_tab_automation_chip_lets_a_player_leave_after_the_passcode(living_room_in_use, user: User, digits):
+    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
+    Page().load()
+    await user.open('/')
+    user.find(marker='player-automation-abc123').click()
+    await user.should_see('Wake up plays on Living Room until 7:30 AM. Enter the household passcode to change Living Room.')
+    await _unlock(user, digits)
+    if digits == '0000':
+        await user.should_see('The passcode is not correct.')
+        assert _released() == []
+        return
+    await _settled(lambda: _released() == ['abc123'])
+    await user.should_not_see(marker='player-automation-abc123')
+    assert _enabled(user, 'player-stream-abc123')
