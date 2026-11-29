@@ -6,6 +6,7 @@ from typing import Literal
 
 from audera.cli import conf
 from audera.dal import sources as sources_dal
+from audera.domains import household
 from audera.domains.sources import source_units
 from audera.services import netifaces
 
@@ -301,6 +302,26 @@ def streamer_units(disabled: bool = False, **_) -> None:
 
     """
     sys.stdout.writelines(f'{unit}\n' for unit in source_units(sources_dal.get_enabled(), enabled=not disabled))
+
+
+def streamer_passcode(action: Literal['reset'], **_) -> None:
+    """Removes the household passcode, so that the user can set a new one on the Settings tab.
+
+    Parameters
+    ----------
+    action : `Literal['reset']`
+        The passcode action.
+
+    Help
+    ----
+    usage: audera streamer passcode reset
+
+    Execute `audera streamer --help` for help.
+    """
+    if household.reset_passcode():
+        print('Audera removed the household passcode. Set a new passcode on the Settings tab.')
+    else:
+        print('No household passcode is set.')
 
 
 def player_conf(filename: str, playback_format: Literal['S16LE', 'S32LE'] = 'S32LE', playback_device: str = 'hw:0', **_) -> None:

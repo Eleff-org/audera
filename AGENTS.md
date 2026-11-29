@@ -112,6 +112,7 @@ These rules apply to the text in `README.md`, `docs/`, the web app's labels and 
 - Put one idea in each paragraph. Split a dense paragraph into a list.
 - Document each fact in one place (see "Where knowledge goes").
 - Use the glossary terms exactly. When you cite an error or a notice, copy its exact text.
+- Use ASD-STE100 verbs, extended with audio verbs such as play, stream, mute and fade. Use "is playing" to say that something plays now, such as "Wake up is playing". This is the one "-ing" form.
 
 ## Glossary
 
@@ -135,6 +136,7 @@ Use these terms in prose. Names in the code follow Snapcast and CamillaDSP, such
 | **band** | One parametric-EQ filter in a player's DSP. | filter (alone), biquad (in prose) |
 | **preset** | A named set of bands that the user can add to any player's DSP. | profile, template |
 | **pre-amp** | The gain in dB before the bands. Audera sets it from the bands, so that the response never clips. | preamp, gain (alone) |
+| **household passcode** | The 4 to 8 digits that Audera asks for before anyone changes an automation (ADR 007). | PIN (in prose), password |
 | **feature option** | One of the two or three UX choices for a feature on the Settings tab (ADR 004). | feature flag (in prose), experiment |
 
 ## Commits & PRs

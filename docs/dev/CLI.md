@@ -36,6 +36,12 @@ audera streamer units (--enabled | --disabled)
 
 Prints the systemd units of the enabled audio sources, or of every other catalogued source, one per line in catalog order. Provisioning enables and starts the first list and disables the second, so the unit state of a reprovisioned device follows the same recorded set the conf does, and `os/dietpi/lib/streamer.sh`'s `activate_streamer_units` names no source. A source whose backend Snapserver forks itself has no units and appears in neither list, so either may be empty.
 
+```bash
+audera streamer passcode reset
+```
+
+Removes the household passcode, so that the user can set a new passcode on the Settings tab. The device owner runs this command over SSH when the household forgets the passcode. ADR 007 explains why the passcode is a lock and not security.
+
 ## Player
 
 ```bash
