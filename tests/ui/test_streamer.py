@@ -3150,6 +3150,7 @@ async def test_automations_page_save_shows_the_overlap_notice(automations_ready,
     user.find(marker='automation-save').click()
     await user.should_see('Wake up overlaps Weekend on Fri. Change the start or the days.')
     assert [a.id for a in automations_dal.get_all()] == ['weekend']
+    assert _elements(user, marker='automation-name')[0].value == 'Wake up'
 
 
 async def test_automations_page_save_shows_an_error_for_fades_longer_than_play_for(automations_ready, user: User):
@@ -3164,6 +3165,7 @@ async def test_automations_page_save_shows_an_error_for_fades_longer_than_play_f
     user.find(marker='automation-save').click()
     await user.should_see('The fade in and the fade out are longer than "Play for". Make the fades shorter.')
     assert automations_dal.get_all()[0].fade_in_min == 0
+    assert _elements(user, kind=ui.toggle, marker='automation-fade-in')[0].value == 10
 
 
 async def test_settings_tab_automations_row_shows_the_next_schedule_and_opens_the_page(automations_ready, user: User):
@@ -3191,6 +3193,24 @@ async def test_a_saved_automation_shows_on_every_connected_page(automations_read
     await first.should_see(marker='add-automation')
     await commands.get().submit(automations_dal.save, _wake_up())
     await second.should_see('Living Room · Morning Coffee')
+
+
+@pytest.mark.parametrize('action', ['automation-save', 'automation-delete'])
+async def test_a_page_shows_changes_from_another_browser_after_its_own_save(automations_ready, monkeypatch, user: User, action):
+    """ADR 005 §10: Save and Delete release the page's hold, so later changes from another browser show."""
+    monkeypatch.setattr(streamer, '_loop', asyncio.get_running_loop())
+    monkeypatch.setattr(automations_dal, '_observers', [streamer._on_automations_changed])
+    automations_dal.save(_wake_up())
+    Page().load()
+    await user.open('/automations')
+    user.find(marker='automation-edit-wake').click()
+    await _unlock(user)
+    await user.should_see(marker=action)
+    user.find(marker=action).click()
+    await _settled(lambda: _elements(user, marker='automation-name') == [])
+    assert _page(user)._dialog_open is False
+    await commands.get().submit(automations_dal.save, _wake_up(id='sleep', name='Sleep', starter='manual', days=[], start=None))
+    await user.should_see('Sleep')
 
 
 @pytest.mark.parametrize('digits', ['2580', None])

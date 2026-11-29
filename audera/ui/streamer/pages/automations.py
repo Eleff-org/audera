@@ -137,6 +137,7 @@ def _build_card(page: 'Page', a: Automation, players: dict[str, str]) -> None:
             switch.set_value(a.enabled)
             return
         await _save(page, a.model_copy(update={'enabled': e.value}))
+        page._build_automations_page.refresh()  # a failed save resets the switch
 
     switch.on_value_change(_on_switch)
 
@@ -151,20 +152,20 @@ async def _unlock(page: 'Page', title: str) -> bool:
 
 
 async def _save(page: 'Page', a: Automation) -> bool:
-    """Saves `a` after the save rule, and shows the rule's notice when the rule fails."""
+    """Saves `a` after the save rule, and shows the rule's notice when the rule fails.
+
+    Does not refresh the page, so that an open editor keeps its entries under the notice.
+    """
     try:
         others = await asyncio.to_thread(automations_dal.get_all)
         automations.validate(a, others)
         await commands.get().submit(automations_dal.save, a)
     except ValueError as exc:
         ui.notify(str(exc), type='negative', position='top-right')
-        page._build_automations_page.refresh()
         return False
     except CommandError as exc:
         _notify_failure('Could not save the automation', exc)
-        page._build_automations_page.refresh()
         return False
-    page._build_automations_page.refresh()
     return True
 
 
@@ -254,7 +255,7 @@ def _open_editor(page: 'Page', a: Automation | None) -> None:
                 color=state['color'],
             )
             if await _save(page, updated):
-                dialog.close()
+                _close_editor()
 
         async def _on_delete() -> None:
             assert a is not None
@@ -263,7 +264,12 @@ def _open_editor(page: 'Page', a: Automation | None) -> None:
             except CommandError as exc:
                 _notify_failure('Could not delete the automation', exc)
                 return
+            _close_editor()
+
+        def _close_editor() -> None:
+            # The refresh deletes the dialog before its 'hide' event arrives, so clear the hold here.
             dialog.close()
+            _close_dialog(page)
             page._build_automations_page.refresh()
 
         with actions:
