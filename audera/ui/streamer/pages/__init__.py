@@ -3,7 +3,7 @@
 from dotenv import load_dotenv
 from nicegui import Client, app, context, ui
 
-from audera.ui.streamer.pages import automations, dsp, index
+from audera.ui.streamer.pages import automations, dsp, index, settings
 from audera.ui.streamer.pages._clients import _load_settings
 
 load_dotenv()
@@ -77,7 +77,7 @@ class Page:
 
     @ui.refreshable
     def _build_settings_tab(self) -> None:
-        index.build_settings_tab(self)
+        settings.build_settings_tab(self)
 
     @ui.refreshable
     def _build_automations_page(self) -> None:
