@@ -13,7 +13,7 @@ from audera.dal import sources as sources_dal
 from audera.dal import volume as volume_dal
 from audera.settings import settings
 from audera.ui import components
-from audera.ui.streamer import broker, commands
+from audera.ui.streamer import broker, commands, scheduler
 from audera.ui.streamer.pages import Page, connected_pages
 from audera.ui.streamer.pages._clients import _load_settings
 
@@ -97,9 +97,11 @@ def _on_settings_changed() -> None:
 
 
 def _on_automations_changed() -> None:
-    """Refresh the Settings tab's Automations row and the Automations page on every connected client.
+    """Refresh the Players tab, the Settings tab's Automations row and the Automations page on every
+    connected client.
 
-    Audera calls this after a write to the automations or the Plex token.
+    Audera calls this after a write to the automations or the Plex token, such as the start and the
+    end of a run, which change the players in use.
     """
     if _loop is None:
         return
@@ -107,9 +109,10 @@ def _on_automations_changed() -> None:
     def _apply():
         for client, page in connected_pages():
             if page._dialog_open:
-                page._deferred_tabs.update(('settings', 'automations'))
+                page._deferred_tabs.update(('players', 'settings', 'automations'))
                 continue
             with client:
+                page._build_players_tab.refresh()
                 page._build_settings_tab.refresh()
                 page._build_automations_page.refresh()
 
@@ -178,6 +181,7 @@ def _start() -> None:
     balance_dal.on_change(_on_balance_changed)
     automations_dal.on_change(_on_automations_changed)
     plex_dal.on_change(_on_automations_changed)
+    scheduler.start()
 
 
 def run() -> None:
@@ -188,6 +192,7 @@ def run() -> None:
     components.theme.apply_defaults()
 
     app.on_startup(_start)
+    app.on_shutdown(scheduler.stop)
     app.on_shutdown(commands.stop)
     app.on_shutdown(broker.stop)
 

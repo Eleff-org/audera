@@ -83,13 +83,16 @@ def _build_passcode_section(page: 'Page') -> None:
         ui.button('Change' if is_set else 'Set', on_click=lambda: open_passcode_dialog(page, is_set)).mark('set-passcode')
 
 
-def _automations_status() -> tuple[str, str | None]:
-    """Returns the Automations row's text, and its dot hue or `None` for no dot."""
+def _automations_status(now: datetime.datetime) -> tuple[str, str | None]:
+    """Returns the Automations row's text at `now`, and its dot hue or `None` for no dot."""
     try:
         all_ = automations_dal.get_all()
     except CommandError:
         return 'Audera could not read the automations.', None
-    found = automations.next_start(all_, datetime.datetime.now())
+    playing = automations.playing(all_)
+    if playing is not None:
+        return f'{playing.name} is playing', 'green'
+    found = automations.next_start(all_, now)
     if found is not None:
         a, at = found
         return f'{a.name} plays next, {at:%a} at {automations.clock(at)}', 'gray'
@@ -101,7 +104,7 @@ def _automations_status() -> tuple[str, str | None]:
 def _build_automations_row() -> None:
     """Renders the Automations row: a status on the left, and Open on the right."""
     ui.label('Automations').classes('text-lg font-medium mb-2')
-    text, hue = _automations_status()
+    text, hue = _automations_status(datetime.datetime.now())
     with ui.row().classes('mb-4 w-full items-center justify-between h-9'):
         with ui.row().classes('gap-1 items-center').mark('automations-status'):
             if hue is not None:

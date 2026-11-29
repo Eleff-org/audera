@@ -31,9 +31,10 @@ from audera.dal import settings as settings_dal
 from audera.dal import sources as sources_dal
 from audera.dal import volume as volume_dal
 from audera.domains import household
+from audera.domains.automations import run
 from audera.domains.sources import CATALOG, SourceDefinition, default_source
 from audera.errors import ServiceError, Unreachable
-from audera.models.automation import Automation
+from audera.models.automation import Automation, Run
 from audera.models.balance import ReferenceBalance
 from audera.models.dsp import Band, DSPConfig, Preset
 from audera.models.player import Group, Player
@@ -3351,3 +3352,79 @@ async def test_sources_tab_turns_off_plexamp_when_audera_cannot_read_the_automat
     await _unlock(user)
     await _settled(lambda: 'PlexAmp' not in sources_dal.get_enabled())
     assert 'PlexAmp' not in sources_dal.get_enabled()
+
+
+def _playing(**update) -> Automation:
+    """Wake up, which plays from 6:45 AM until 7:30 AM on Living Room."""
+    started = datetime.datetime.combine(datetime.date.today(), datetime.time(6, 45))
+    playing_run = Run(started_at=started, state='playing', previous_streams={'abc123': 'Spotify'})
+    return _wake_up(run=playing_run, **update)
+
+
+async def test_automations_page_start_plays_a_manual_automation(automations_ready, monkeypatch, user: User):
+    """Start asks for no passcode, and the card then shows when the run ends."""
+    automations_dal.save(_wake_up(starter='manual', days=[], start=None))
+
+    def _start(automation_id, now, snap, plexamp, plex):
+        (a,) = automations_dal.get_all()
+        automations_dal.save(a.model_copy(update={'run': Run(started_at=now.replace(hour=6, minute=45))}))
+
+    monkeypatch.setattr(run, 'start', _start)
+    Page().load()
+    await user.open('/automations')
+    user.find(marker='automation-start-wake').click()
+    await user.should_see('Plays until 7:30 AM')
+    await user.should_not_see(marker='automation-start-wake')
+    assert _elements(user, marker='passcode') == []
+
+
+async def test_automations_page_start_shows_the_notice_when_another_automation_plays(automations_ready, user: User):
+    automations_dal.save(_playing())
+    automations_dal.save(_wake_up(id='wind', name='Wind down', starter='manual', days=[], start=None))
+    Page().load()
+    await user.open('/automations')
+    await user.should_see('Plays until 7:30 AM')
+    user.find(marker='automation-start-wind').click()
+    await user.should_see('Wake up plays until 7:30 AM. Start Wind down after Wake up ends.')
+    assert automations_dal.get_all()[1].run is None
+
+
+async def test_automations_page_edit_keeps_the_run(automations_ready, user: User):
+    """A change to an automation that plays keeps it playing, so that its end puts the players back."""
+    automations_dal.save(_playing())
+    Page().load()
+    await user.open('/automations')
+    user.find(marker='automation-edit-wake').click()
+    await _unlock(user)
+    await user.should_see(marker='automation-name')
+    user.find(marker='automation-name').clear().type('Morning')
+    user.find(marker='automation-save').click()
+    await _settled(lambda: automations_dal.get_all()[0].name == 'Morning')
+    assert automations_dal.get_all()[0].run is not None
+
+
+async def test_automations_page_delete_shows_a_notice_while_the_automation_plays(automations_ready, user: User):
+    automations_dal.save(_playing())
+    Page().load()
+    await user.open('/automations')
+    user.find(marker='automation-edit-wake').click()
+    await _unlock(user)
+    await user.should_see(marker='automation-delete')
+    user.find(marker='automation-delete').click()
+    await user.should_see('Wake up is playing. Turn off Wake up, then delete it.')
+    assert len(automations_dal.get_all()) == 1
+
+
+async def test_settings_tab_automations_row_shows_the_automation_that_plays(automations_ready, monkeypatch, user: User):
+    """#113: the start and the end of a run refresh the row on every page, through the automations observer."""
+    monkeypatch.setattr(streamer, '_loop', asyncio.get_running_loop())
+    monkeypatch.setattr(automations_dal, '_observers', [streamer._on_automations_changed])
+    automations_dal.save(_wake_up(days=['sat'], start=datetime.time(8, 30), name='Weekend'))
+    Page().load()
+    await user.open('/')
+    user.find('Settings').click()
+    await user.should_see('Weekend plays next')
+    await commands.get().submit(automations_dal.save, _playing())
+    await user.should_see('Wake up is playing')
+    await commands.get().submit(automations_dal.save, _wake_up())
+    await user.should_see('Wake up plays next')

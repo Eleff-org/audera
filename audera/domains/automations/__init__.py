@@ -57,6 +57,34 @@ def check_start(automations: list[Automation], a: Automation) -> None:
     raise ValueError(f'{other.name} plays until {until}. Start {a.name} after {other.name} ends.')
 
 
+def save(a: Automation) -> None:
+    """Saves `a`, which the user changed, after the save rule. A run that plays keeps playing.
+
+    Raises
+    ------
+    `ValueError`
+        With the notice for the user, from `validate`.
+    """
+    all_ = automations_dal.get_all()
+    validate(a, all_)
+    stored = next((other for other in all_ if other.id == a.id), None)
+    automations_dal.save(a.model_copy(update={'run': stored.run if stored else None}))
+
+
+def delete(id: str) -> None:
+    """Deletes the automation with `id`.
+
+    Raises
+    ------
+    `ValueError`
+        With the notice for the user, when the automation plays: Audera must end the run first.
+    """
+    for a in automations_dal.get_all():
+        if a.id == id and a.run is not None:
+            raise ValueError(f'{a.name} is playing. Turn off {a.name}, then delete it.')
+    automations_dal.delete(id)
+
+
 def turn_off_all() -> None:
     """Turns off every automation. Audera calls this when PlexAmp turns off."""
     automations_dal.save_all([a.model_copy(update={'enabled': False}) for a in automations_dal.get_all()])
@@ -65,12 +93,14 @@ def turn_off_all() -> None:
 __all__ = [
     'any_enabled',
     'check_start',
+    'delete',
     'clock',
     'next_color',
     'next_start',
     'overlaps',
     'players_in_use',
     'playing',
+    'save',
     'turn_off_all',
     'validate',
 ]

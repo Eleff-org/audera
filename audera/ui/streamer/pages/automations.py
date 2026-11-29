@@ -1,6 +1,7 @@
 """The Automations page, under Settings: add, change, delete, turn on and turn off automations.
 
-Audera asks for the household passcode before each change (ADR 007). Nothing plays yet.
+Audera asks for the household passcode before each change (ADR 007). Start plays a Manual
+automation with no passcode; the switch stops a run, with the passcode.
 """
 
 import asyncio
@@ -17,11 +18,13 @@ from audera.dal import automations as automations_dal
 from audera.dal import plex as plex_dal
 from audera.dal import sources as sources_dal
 from audera.domains import automations, household
+from audera.domains.automations import run, timeline
 from audera.errors import CommandError, StorageError
 from audera.models.automation import COLORS, DAYS, Automation, Color, Day
 from audera.models.plex import Playlist
 from audera.ui import components
 from audera.ui.streamer import broker, commands
+from audera.ui.streamer.pages._clients import _plexamp, _snapserver
 from audera.ui.streamer.pages._shared import close_dialog, notify_failure
 
 if TYPE_CHECKING:
@@ -126,10 +129,21 @@ def _build_card(page: 'Page', a: Automation, players: dict[str, str]) -> None:
             with ui.row(wrap=False).classes('items-center gap-[10px] min-w-0'):
                 switch = ui.switch(value=a.enabled).props('dense').mark(f'automation-toggle-{a.id}')
                 ui.label(a.name).classes('font-medium truncate')
-            ui.button(icon='settings', on_click=lambda: _on_edit(page, a)).props(
-                f'flat dense round size=sm aria-label="Edit {a.name}"'
-            ).mark(f'automation-edit-{a.id}')
-        ui.label(_when_label(a)).classes('text-sm mt-[10px]')
+            with ui.row(wrap=False).classes('items-center gap-2 shrink-0'):
+                if a.starter == 'manual' and a.enabled and a.run is None:
+                    ui.button(icon='play_arrow', on_click=lambda: _on_start(page, a)).props(
+                        f'flat dense round size=sm aria-label="Start {a.name}"'
+                    ).mark(f'automation-start-{a.id}')
+                ui.button(icon='settings', on_click=lambda: _on_edit(page, a)).props(
+                    f'flat dense round size=sm aria-label="Edit {a.name}"'
+                ).mark(f'automation-edit-{a.id}')
+        with ui.row(wrap=False).classes('items-center justify-between w-full mt-[10px]'):
+            ui.label(_when_label(a)).classes('text-sm')
+            if a.run is not None:
+                until = automations.clock(timeline.ends_at(a, a.run.started_at))
+                ui.label(f'Plays until {until}').classes('rounded-full px-3 py-1 text-sm shrink-0').style(
+                    f'color: var(--auto-{a.color}); background: var(--auto-{a.color}-wash)'
+                ).mark(f'automation-until-{a.id}')
         names = ', '.join(players.get(player_id, 'Unknown player') for player_id in a.player_ids)
         ui.label(f'{names} · {a.playlist.title}').classes('text-sm text-gray-500 mt-1')
 
@@ -143,6 +157,21 @@ def _build_card(page: 'Page', a: Automation, players: dict[str, str]) -> None:
         page._build_automations_page.refresh()  # a failed save resets the switch
 
     switch.on_value_change(_on_switch)
+
+
+async def _on_start(page: 'Page', a: Automation) -> None:
+    """Starts the Manual automation `a`, with no passcode, or shows why Audera cannot start it."""
+    plex_client = plex.PlexClient(await asyncio.to_thread(plex_dal.get_token) or '')
+    clients = (_snapserver(page.settings), _plexamp(page.settings), plex_client)
+    try:
+        await commands.get().submit(run.start, a.id, datetime.datetime.now(), *clients)
+    except ValueError as exc:
+        ui.notify(str(exc), type='negative', position='top-right')
+        return
+    except (CommandError, httpx.HTTPError, LookupError) as exc:
+        notify_failure(f'Audera could not start {a.name}', exc)
+        return
+    page._build_automations_page.refresh()
 
 
 async def _unlock(page: 'Page', title: str) -> bool:
@@ -160,9 +189,7 @@ async def _save(page: 'Page', a: Automation) -> bool:
     Does not refresh the page, so that an open editor keeps its entries under the notice.
     """
     try:
-        others = await asyncio.to_thread(automations_dal.get_all)
-        automations.validate(a, others)
-        await commands.get().submit(automations_dal.save, a)
+        await commands.get().submit(automations.save, a)
     except ValueError as exc:
         ui.notify(str(exc), type='negative', position='top-right')
         return False
@@ -270,7 +297,10 @@ def _open_editor(page: 'Page', a: Automation | None) -> None:
         async def _on_delete() -> None:
             assert a is not None
             try:
-                await commands.get().submit(automations_dal.delete, a.id)
+                await commands.get().submit(automations.delete, a.id)
+            except ValueError as exc:
+                ui.notify(str(exc), type='negative', position='top-right')
+                return
             except CommandError as exc:
                 notify_failure('Could not delete the automation', exc)
                 return
