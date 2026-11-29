@@ -334,3 +334,47 @@ def test_a_released_player_leaves_the_run_and_stays_where_it_is(house, player_id
     run.tick(_at(30), snap, plexamp, plex)
     assert snap.stream_of(player_id) == 'PlexAmp'
     assert snap.stream_of('bedroom') == 'AirPlay'
+
+
+def test_a_player_that_connects_late_joins_the_run(house):
+    snap, plexamp, plex = house
+    automations_dal.save(_wake().model_copy(update={'player_ids': ['bedroom', 'kitchen', 'study']}))
+    run.tick(_at(0), snap, plexamp, plex)
+    snap.groups['g4'] = Group(id='g4', name='', stream_id='Spotify', client_ids=['study'])
+
+    run.tick(_at(1), snap, plexamp, plex)
+
+    wake = _wake()
+    assert wake.run is not None and wake.run.previous_streams['study'] == 'Spotify'
+    assert snap._group_of('study') is snap._group_of('bedroom')
+    assert snap.stream_of('study') == 'PlexAmp'
+    run.tick(_at(30), snap, plexamp, plex)
+    assert snap.stream_of('study') == 'Spotify'
+
+
+def test_a_released_player_that_is_offline_leaves_the_run(house):
+    snap, plexamp, plex = house
+    run.tick(_at(0), snap, plexamp, plex)
+    snap._group_of('kitchen').client_ids.remove('kitchen')
+
+    run.release('wake', 'kitchen', snap)
+
+    wake = _wake()
+    assert wake.run is not None and 'kitchen' in wake.run.released_ids
+
+
+def test_the_end_sets_the_automation_volume_when_plexamp_gave_none(house):
+    snap, plexamp, plex = house
+    plexamp.volume = None
+    run.tick(_at(0), snap, plexamp, plex)
+    run.tick(_at(30), snap, plexamp, plex)
+    assert plexamp.volume == 40
+
+
+def test_a_second_start_does_nothing(house):
+    snap, plexamp, plex = house
+    automations_dal.save(_wake().model_copy(update={'starter': 'manual', 'days': [], 'start': None}))
+    run.start('wake', _at(0), snap, plexamp, plex)
+    plexamp.played = None
+    run.start('wake', _at(0), snap, plexamp, plex)
+    assert plexamp.played is None

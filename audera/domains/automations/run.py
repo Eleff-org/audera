@@ -58,12 +58,7 @@ def begin(
     playlist from volume 0. Returns `a` with its run.
     """
     run = a.run or _record(a, now, snap, plexamp)
-    groups = {c.id: c.group_id for c in snap.get_clients()}
-    members = [player_id for player_id in run.previous_streams if player_id not in run.released_ids and player_id in groups]
-    if members:
-        group_id = groups[members[0]]
-        snap.set_group_clients(group_id, members)
-        snap.set_group_stream(group_id, PLEXAMP)
+    _gather(run, snap)
     for player_id in run.muted_ids:
         if player_id not in run.released_ids:
             snap.set_client_volume(player_id, 100, muted=True)
@@ -72,6 +67,41 @@ def begin(
     plexamp.play_playlist(server, plex.create_play_queue(server, a.playlist))
     a = _save(a, run.model_copy(update={'state': 'playing'}))
     step(a, now, plexamp)
+    return a
+
+
+def _gather(run: Run, snap: SnapserverClient) -> None:
+    """Moves the players that are still in the run into one group on PlexAmp."""
+    groups = {c.id: c.group_id for c in snap.get_clients()}
+    members = [player_id for player_id in run.previous_streams if player_id not in run.released_ids and player_id in groups]
+    if members:
+        group_id = groups[members[0]]
+        snap.set_group_clients(group_id, members)
+        snap.set_group_stream(group_id, PLEXAMP)
+
+
+def _join_late(a: Automation, snap: SnapserverClient) -> Automation:
+    """Adds each chosen player that connected after the start to the run. Returns `a` with its run.
+
+    Audera saves the player's stream first, so that the end moves the player back to that stream.
+    """
+    run = a.run
+    assert run is not None
+    streams = {group.id: group.stream_id for group in snap.get_groups()}
+    late = {
+        c.id: streams[c.group_id]
+        for c in snap.get_clients()
+        if c.connected
+        and c.group_id in streams
+        and c.id in a.player_ids
+        and c.id not in run.previous_streams
+        and c.id not in run.released_ids
+    }
+    if not late:
+        return a
+    a = _save(a, run.model_copy(update={'previous_streams': {**run.previous_streams, **late}}))
+    assert a.run is not None
+    _gather(a.run, snap)
     return a
 
 
@@ -84,15 +114,15 @@ def step(a: Automation, now: datetime.datetime, plexamp: PlexAmpClient) -> None:
 def end(a: Automation, snap: SnapserverClient, plexamp: PlexAmpClient) -> None:
     """Ends the run of `a`, and clears it even when a step fails.
 
-    Pauses PlexAmp, sets its volume back, unmutes the other PlexAmp players, and moves each player
+    Pauses PlexAmp, sets its volume back (or to the automation's volume, when PlexAmp gave none at
+    the start), unmutes the other PlexAmp players, and moves each player
     that is still in the run back to its stream, when that stream runs.
     """
     run = a.run
     assert run is not None
     try:
         plexamp.pause()
-        if run.previous_volume is not None:
-            plexamp.set_volume(run.previous_volume)
+        plexamp.set_volume(a.volume if run.previous_volume is None else run.previous_volume)
     except httpx.HTTPError as exc:
         logger.warning('%s ends, but PlexAmp did not answer: %s', a.name, exc)
     try:
@@ -137,7 +167,8 @@ def release(automation_id: str, player_id: str, snap: SnapserverClient) -> None:
     others = [p for p in run.previous_streams if p != player_id and p not in run.released_ids]
     if player_id in run.previous_streams and others:
         groups = {c.id: c.group_id for c in snap.get_clients()}
-        snap.set_group_clients(groups[player_id], others)
+        if player_id in groups:  # a player that Snapserver no longer lists has no group to leave
+            snap.set_group_clients(groups[player_id], others)
 
 
 def start(
@@ -147,13 +178,15 @@ def start(
     plexamp: PlexAmpClient,
     plex: PlexClient,
 ) -> None:
-    """Starts the Manual automation `automation_id`, when the user taps Start.
+    """Starts the Manual automation `automation_id`, when the user taps Start. A second tap does nothing.
 
     Raises:
         ValueError: With the notice for the user, when another automation plays.
     """
     all_ = automations_dal.get_all()
     a = next(a for a in all_ if a.id == automation_id)
+    if a.run is not None:
+        return
     check_start(all_, a)
     try:
         begin(a, now, snap, plexamp, plex)
@@ -184,7 +217,7 @@ def tick(now: datetime.datetime, snap: SnapserverClient, plexamp: PlexAmpClient,
             elif a.run.state == 'starting':
                 begin(a, a.run.started_at, snap, plexamp, plex)
             else:
-                step(a, now, plexamp)
+                step(_join_late(a, snap), now, plexamp)
         except (CommandError, httpx.HTTPError, LookupError) as exc:
             logger.warning('%s: a step of the run failed: %s', a.name, exc)
 
