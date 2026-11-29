@@ -3247,6 +3247,18 @@ async def test_a_saved_automation_shows_on_every_connected_page(automations_read
     await second.should_see('Living Room · Morning Coffee')
 
 
+async def test_an_open_automations_page_shows_plex_connected_from_another_browser(automations_ready, monkeypatch, user: User):
+    """ADR 005 §10: a Plex token that another browser saves replaces "Connect Plex" on an open page."""
+    monkeypatch.setattr(streamer, '_loop', asyncio.get_running_loop())
+    monkeypatch.setattr(plex_dal, '_observers', [streamer._on_automations_changed])
+    os.remove(os.path.join(plex_dal.PATH, plex_dal.FILE_NAME))
+    Page().load()
+    await user.open('/automations')
+    await user.should_see(marker='connect-plex')
+    await commands.get().submit(plex_dal.save_token, 'account-token')
+    await user.should_see(marker='add-automation')
+
+
 @pytest.mark.parametrize('action', ['automation-save', 'automation-delete'])
 async def test_a_page_shows_changes_from_another_browser_after_its_own_save(automations_ready, monkeypatch, user: User, action):
     """ADR 005 §10: Save and Delete release the page's hold, so later changes from another browser show."""

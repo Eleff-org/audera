@@ -7,6 +7,7 @@ from nicegui import app, ui
 import audera
 from audera.dal import automations as automations_dal
 from audera.dal import balance as balance_dal
+from audera.dal import plex as plex_dal
 from audera.dal import settings as settings_dal
 from audera.dal import sources as sources_dal
 from audera.dal import volume as volume_dal
@@ -96,7 +97,10 @@ def _on_settings_changed() -> None:
 
 
 def _on_automations_changed() -> None:
-    """Refresh the Settings tab's Automations row and the Automations page on every connected client."""
+    """Refresh the Settings tab's Automations row and the Automations page on every connected client.
+
+    Audera calls this after a write to the automations or the Plex token.
+    """
     if _loop is None:
         return
 
@@ -173,6 +177,7 @@ def _start() -> None:
     volume_dal.on_change(_on_volume_changed)
     balance_dal.on_change(_on_balance_changed)
     automations_dal.on_change(_on_automations_changed)
+    plex_dal.on_change(_on_automations_changed)
 
 
 def run() -> None:
