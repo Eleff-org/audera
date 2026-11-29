@@ -89,7 +89,9 @@ def build(page: 'Page') -> None:
     if plex_dal.get_token() is None:
         with components.callout.info(NO_PLEX_MESSAGE):
             button = ui.button('Connect Plex').props('dense').classes('mt-1').mark('connect-plex')
-            button.on_click(lambda: _on_connect_plex(page, button))
+            link = ui.link("Didn't open? Click here to authorize with Plex", '#', new_tab=True).classes('text-sm mt-1')
+            link.mark('connect-plex-link').set_visibility(False)
+            button.on_click(lambda: _on_connect_plex(page, button, link))
         return
 
     try:
@@ -407,8 +409,11 @@ async def _open_picker(state: dict, form: ui.column, picker: ui.column, title: u
     picker.set_visibility(True)
 
 
-async def _on_connect_plex(page: 'Page', button: ui.button) -> None:
-    """Runs the Plex PIN sign-in, and keeps the account token for the playlists."""
+async def _on_connect_plex(page: 'Page', button: ui.button, link: ui.link) -> None:
+    """Runs the Plex PIN sign-in, and keeps the account token for the playlists.
+
+    Shows `link` to the sign-in page too, for a browser that blocks the new tab.
+    """
     button.disable()
     try:
         pin_id, code = await asyncio.to_thread(plex.create_pin)
@@ -416,7 +421,10 @@ async def _on_connect_plex(page: 'Page', button: ui.button) -> None:
         ui.notify('Audera could not reach Plex. Try again.', type='negative', position='top-right')
         button.enable()
         return
-    ui.navigate.to(plex.auth_url(code), new_tab=True)
+    auth_url = plex.auth_url(code)
+    ui.navigate.to(auth_url, new_tab=True)
+    link.props(f'href="{auth_url}"')
+    link.set_visibility(True)
     loop = asyncio.get_running_loop()
     deadline = loop.time() + _PLEX_TIMEOUT
     while loop.time() < deadline and not button.is_deleted:

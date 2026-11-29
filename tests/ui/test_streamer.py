@@ -3036,11 +3036,15 @@ async def test_automations_page_callout_button_opens_the_fix(automations_ready, 
 async def test_automations_page_connect_plex_keeps_the_token(automations_ready, monkeypatch, user: User):
     os.remove(os.path.join(plex_dal.PATH, plex_dal.FILE_NAME))
     monkeypatch.setattr(clients_plex, 'create_pin', lambda: (123, 'CODE'))
-    monkeypatch.setattr(clients_plex, 'poll_pin', lambda pin_id: 'new-token')
+    token: list[str | None] = [None]
+    monkeypatch.setattr(clients_plex, 'poll_pin', lambda pin_id: token[0])
     monkeypatch.setattr(user.navigate, 'to', lambda *args, **kwargs: None)
     Page().load()
     await user.open('/automations')
     user.find(marker='connect-plex').click()
+    await user.should_see(marker='connect-plex-link')
+    assert _elements(user, marker='connect-plex-link')[0].props['href'] == clients_plex.auth_url('CODE')
+    token[0] = 'new-token'
     await user.should_see(marker='add-automation', retries=50)
     assert plex_dal.get_token() == 'new-token'
 
