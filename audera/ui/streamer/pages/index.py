@@ -422,7 +422,7 @@ async def _toggle_source(page: 'Page', source: SourceDefinition, enable: bool) -
         page._build_sources_tab.refresh()
         return
 
-    if source.id == _plex.SOURCE_ID and not await _turn_off_automations(page):
+    if source.id == _plex.SOURCE_ID and not await _unlock_plexamp_off(page):
         page._build_sources_tab.refresh()
         return
 
@@ -438,32 +438,25 @@ async def _toggle_source(page: 'Page', source: SourceDefinition, enable: bool) -
     _open_disable_dialog(page, source, players, _remaining_ids(source.id), status)
 
 
-async def _turn_off_automations(page: 'Page') -> bool:
-    """Turns off every automation before PlexAmp turns off, after the household passcode.
+async def _unlock_plexamp_off(page: 'Page') -> bool:
+    """Asks for the household passcode before PlexAmp turns off, when an automation is on.
 
-    Returns `False` when the user cancels or the write fails. Asks for no passcode when no
-    automation is on, or when no passcode is set.
+    Returns `False` when the user cancels. Asks for no passcode when no automation is on, or when
+    no passcode is set. `_disable_source_write` turns off the automations with PlexAmp.
     """
     if not await asyncio.to_thread(automations.any_enabled):
         return True
-    if await asyncio.to_thread(household.has_passcode):
-        page._dialog_open = True
-        try:
-            unlocked = await components.passcode.ask(
-                'Turn off PlexAmp',
-                'Audera turns off all automations when PlexAmp turns off. Enter the household passcode.',
-                'Turn off',
-            )
-        finally:
-            _close_dialog(page)
-        if not unlocked:
-            return False
+    if not await asyncio.to_thread(household.has_passcode):
+        return True
+    page._dialog_open = True
     try:
-        await commands.get().submit(automations.turn_off_all)
-    except CommandError as exc:
-        _notify_failure('Could not turn off the automations', exc)
-        return False
-    return True
+        return await components.passcode.ask(
+            'Turn off PlexAmp',
+            'Audera turns off all automations when PlexAmp turns off. Enter the household passcode.',
+            'Turn off',
+        )
+    finally:
+        _close_dialog(page)
 
 
 def _enable_source_write(source: SourceDefinition) -> None:
@@ -525,6 +518,8 @@ def _disable_source_write(
             if group.stream_id == source.id:
                 snap.set_group_stream(group.id, destination)
 
+    if source.id == _plex.SOURCE_ID:
+        automations.turn_off_all()  # in the same write, so a Cancel in the disable dialog changes nothing
     remaining = _record_disabled(source.id)
     toggle.apply(source, False, remaining)
     return True

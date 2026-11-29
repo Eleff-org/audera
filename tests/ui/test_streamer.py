@@ -3213,6 +3213,36 @@ async def test_a_page_shows_changes_from_another_browser_after_its_own_save(auto
     await user.should_see('Sleep')
 
 
+@pytest.mark.parametrize('choice', ['Cancel', 'disable-confirm'])
+async def test_sources_tab_cancel_in_disable_plexamp_keeps_every_automation_on(
+    automations_ready, mock_stream_status, stub_systemctl, snapserver_conf, monkeypatch, user: User, choice
+):
+    """PlexAmp and the automations turn off in one write, after the user picks a destination."""
+    groups = [
+        Group(id='g1', name='', client_ids=['abc123'], stream_id='PlexAmp'),
+        Group(id='g2', name='', client_ids=['def456'], stream_id='AirPlay'),
+    ]
+    _mock_groups(monkeypatch, _two_clients('g1', 'g2'), groups, stream_status=mock_stream_status)
+    _live(mock_stream_status, 'AirPlay')
+    automations_dal.save(_wake_up())
+    Page().load()
+    await user.open('/')
+    user.find('Sources').click()
+    user.find(marker='source-toggle-PlexAmp').click()
+    await _unlock(user)
+    await user.should_see('Disable PlexAmp')
+    if choice == 'Cancel':
+        user.find(choice).click()
+        await _settled(lambda: _elements(user, marker='disable-confirm') == [])
+        assert 'PlexAmp' in sources_dal.get_enabled()
+        assert automations_dal.get_all()[0].enabled is True
+        return
+    user.find(marker=choice).click()
+    await _settled(lambda: 'PlexAmp' not in sources_dal.get_enabled())
+    assert automations_dal.get_all()[0].enabled is False
+    assert groups[0].stream_id == 'AirPlay'
+
+
 @pytest.mark.parametrize('digits', ['2580', None])
 async def test_sources_tab_turning_off_plexamp_asks_for_the_passcode_and_turns_off_every_automation(
     automations_ready, mock_stream_status, stub_systemctl, snapserver_conf, user: User, digits
