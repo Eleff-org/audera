@@ -62,3 +62,12 @@ The repository allows squash merges only. GitHub merges each PR into `main` as o
   - Say what changed and why. Don't copy the list of branch commits into the body.
   - If you push commits that change the result, update the body with `gh pr edit <n> --body-file <file>`.
 - **Merge:** Run `gh pr merge <n> --squash`. GitHub doesn't allow merge commits or rebase merges here.
+
+## Entire
+
+<!-- entire-agent:begin -->
+Read .entire/agent-guide.md for this repository's workflow, source inspection, and verification guidance.
+@.entire/agent-guide.md
+<!-- entire-agent:end -->
+
+Agents do not record memories: `entire brain remember` and `entire brain distill` are denied in `.claude/settings.json`, and the same file sets `ENTIRE_BRAIN_NO_EGRESS=1`. To find earlier sessions, run `entire search "<question>" --compact`.
