@@ -36,7 +36,7 @@ You write a plan for the fixes. Do not change the code until the user tells you 
 9. Write a fix plan for each Blocker and Should-fix finding. Each fix must include the code, the tests, the docs and the comments, as `AGENTS.md` tells you.
 10. Apply each fix temporarily. Run the same script again to make sure that the fix operates correctly.
 11. Remove the temporary changes.
-12. Compare the change with the conventions in `AGENTS.md`, in the tree `AGENTS.md` of each package that the change touches, and in the ADRs in `docs/adrs/` that cover the change. Record a convention problem only if it can cause a reader to make an error. Examples are an old comment, a doc that does not agree with the code, or plan text in the code. Also record each break of a "Code organization" rule in a function the change touches, each cleanup that "Implementation requirements" asks for and the change skips, and each fact that the change writes in a second place, instead of a link to its place in "Where knowledge goes".
+12. Compare the change with the conventions in `AGENTS.md`, including the Writing rules and the Glossary, in the tree `AGENTS.md` of each package that the change touches, and in the ADRs in `docs/adrs/` that cover the change. Record a convention problem only if it can cause a reader to make an error. Examples are an old comment, a doc that does not agree with the code, or plan text in the code. Also record each break of a "Code organization" rule in a function the change touches, each cleanup that "Implementation requirements" asks for and the change skips, and each fact that the change writes in a second place, instead of a link to its place in "Where knowledge goes".
 13. Do not run the check suite, the linters or the formatter.
 
 ## Answer

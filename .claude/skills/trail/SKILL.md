@@ -107,7 +107,7 @@ The index command builds Graph's code index for the current commit in about 5 se
 
 ### Implement
 
-8. Implement the plan. Follow the "Code style", "Code organization" and "Implementation requirements" conventions in `AGENTS.md`, and `tests/AGENTS.md`.
+8. Implement the plan. Follow the "Code style", "Code organization", "Implementation requirements" and "Writing" conventions in `AGENTS.md`, and `tests/AGENTS.md`.
 9. Make the commits. Put `(#N)` in the subject of each commit.
 10. Run the check suite before each push: `uv run pre-commit run --all-files && uv run pytest -v`. If you change `audera/services/` or `os/dietpi/`, also run `uv run pytest -m systemd -v`.
 

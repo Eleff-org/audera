@@ -97,6 +97,44 @@ Each change includes its code, cleanup, tests and docs, in commits that each pas
 
 - **Conventions section.** `file` → `symbol` pointers to the codebase patterns the implementer must follow, each with a one-line description.
 
+## Writing
+
+For prose in `README.md`, `docs/`, the web app's labels and notices, and the skills.
+
+- **Name the actor.** Audera, a device, the user, or the agent is the subject of each sentence. A tab, button, file, command, gerund phrase or page doesn't act.
+- **Use plain, literal verbs.** Say what happens ("returns an error", "shows a notice"), never "refused" or a figurative verb.
+- **Repeat the noun** instead of "it" when the reader could lose track of the subject.
+- **Write complete sentences** in a calm, direct voice. Use the imperative for instructions.
+- **Write for someone new to Audera.** Describe what the user sees and hears, with no internals or jargon.
+- **Lead with what it is and what to do, then how.** Use numbered steps for setup.
+- **One idea per paragraph.** Split a dense paragraph into a list.
+- **Document each fact in one place** (see "Where knowledge goes").
+- **Use the glossary terms exactly.** When citing an error or notice, copy its exact text.
+
+## Glossary
+
+The vocabulary for Audera's devices, audio and web app. Code names follow Snapcast and CamillaDSP (`client`, `stream_id`, `preamp_db`); prose uses the terms below.
+
+| Use | Meaning | Never |
+|---|---|---|
+| **Streamer** | The one device per household that hosts the web app and the sources, and also plays audio as a player. | hub, server, controller |
+| **Player** | A device that plays audio in one room. A Snapcast client in the code. | client (in prose), speaker, node |
+| **web app** | The Streamer's local site at `audera.local`, with the Players, Sources and Settings tabs and the DSP page. | web UI, frontend, admin panel |
+| **provision** (v.) | Install Audera on a device with `os/dietpi/setup/provision.sh`. | flash (that is the SD card), deploy |
+| **Wi-Fi Setup** | The steps that join a provisioned device to the home Wi-Fi, from the device's own setup network. | onboarding |
+| **setup network** | The Wi-Fi network that a device opens for Wi-Fi Setup, named after `--hostname` or `audera-<id>`. | AP, access point (in prose) |
+| **source** | An input that the user turns on in the Sources tab: `AirPlay 2`, `Spotify Connect` or `Plexamp` (see `audera/AGENTS.md`). | input, service, integration |
+| **stream** | The Snapcast audio that a group listens to. Each enabled source has one stream. | channel, source (for this meaning) |
+| **group** | Players that play the same stream in sync. | zone |
+| **now playing** | What Plexamp plays now (`models.Stream`). Not a Snapcast stream. | stream (for this meaning) |
+| **latency** | A player's delay in ms, which the user sets to keep the player in sync with the others. | lag, offset (alone) |
+| **reference balance** | A saved snapshot of each player's volume, which the user can restore. | volume preset |
+| **DSP** | A player's parametric EQ, on the DSP page. Audera compiles it into a CamillaDSP pipeline. | EQ settings, filter chain |
+| **band** | One parametric-EQ filter in a player's DSP. | filter (alone), biquad (in prose) |
+| **preset** | A named set of bands that the user can add to any player's DSP. | profile, template |
+| **pre-amp** | The gain in dB before the bands. Audera sets it from the bands, so that the response never clips. | preamp, gain (alone) |
+| **feature option** | One of the two or three UX choices for a feature on the Settings tab (ADR 004). | feature flag (in prose), experiment |
+
 ## Commits & PRs
 
 The repository allows squash merges only. GitHub merges each PR into `main` as one commit. The PR title becomes the commit's subject, and the PR body becomes its message.
