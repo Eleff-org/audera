@@ -24,6 +24,9 @@ from audera.models.automation import Automation, Run
 
 logger = logging.getLogger(__name__)
 
+# A Schedule starts only in this time after its start. Later, it does not play that day.
+_START_WINDOW = datetime.timedelta(minutes=1)
+
 
 def _save(a: Automation, run: Run | None) -> Automation:
     a = a.model_copy(update={'run': run})
@@ -164,8 +167,10 @@ def start(
 def tick(now: datetime.datetime, snap: SnapserverClient, plexamp: PlexAmpClient, plex: PlexClient) -> None:
     """Does the steps that are due at `now`: ends, fades, then a Schedule start.
 
-    A run ends when its time is over, or when the user turned its automation off. A Schedule that
-    comes due while another automation plays does not start, because there is one PlexAmp.
+    A run ends when its time is over, or when the user turned its automation off. A Schedule starts
+    only in the first minute after its start. A Schedule that comes due while another automation
+    plays does not play that day, because there is one PlexAmp. A failed start puts the players back,
+    and the next tick in that minute tries again.
 
     Raises:
         audera.errors.StorageError: When Audera cannot read the automations.
@@ -186,7 +191,7 @@ def tick(now: datetime.datetime, snap: SnapserverClient, plexamp: PlexAmpClient,
     all_ = automations_dal.get_all()
     for a in all_:
         started_at = due(a, now)
-        if started_at is None or a.run is not None:
+        if started_at is None or a.run is not None or now - started_at > _START_WINDOW:
             continue
         other = playing(all_)
         if other is not None:
@@ -195,6 +200,8 @@ def tick(now: datetime.datetime, snap: SnapserverClient, plexamp: PlexAmpClient,
         try:
             all_ = [begin(a, started_at, snap, plexamp, plex) if b.id == a.id else b for b in all_]
         except (CommandError, httpx.HTTPError, LookupError) as exc:
-            # The saved run stays 'starting', so the next tick tries the start again.
             logger.warning('%s did not start: %s', a.name, exc)
+            a = next(b for b in automations_dal.get_all() if b.id == a.id)
+            if a.run is not None:
+                end(a, snap, plexamp)
             all_ = automations_dal.get_all()

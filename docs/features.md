@@ -56,7 +56,7 @@ Audera starts a Schedule at its time. Tap ▶ on a Manual automation to start it
 
 While an automation plays, its players are in use. Audera shows the chip "Wake up until 7:30 AM" in the automation's color on the Players tab, and disables the other controls of those players. To change a player in use, tap the chip and enter the household passcode. The player then leaves the automation and stays on PlexAmp.
 
-Audera plays one automation at a time. While an automation plays, Audera shows "Wake up is playing" on the Settings tab. If you tap ▶ on another automation, Audera shows "Wake up plays until 7:30 AM. Start Wind down after Wake up ends."
+Audera plays one automation at a time. While an automation plays, Audera shows "Wake up is playing" on the Settings tab. If you tap ▶ on another automation, Audera shows "Wake up plays until 7:30 AM. Start Wind down after Wake up ends." A Schedule that comes due while another automation plays does not play that day.
 
 </td>
 <td width="50%"></td>

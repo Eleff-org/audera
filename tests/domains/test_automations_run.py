@@ -243,20 +243,54 @@ def test_plexamp_off_still_ends_the_run(house):
     assert snap.stream_of('kitchen') == 'Spotify'
 
 
-def test_a_failed_schedule_start_tries_again_at_the_next_tick(house):
-    """The players stay in the run while Plex does not answer, and the next tick plays the playlist."""
+def test_a_schedule_does_not_start_after_its_first_minute(house):
+    snap, plexamp, plex = house
+    run.tick(_at(1.5), snap, plexamp, plex)
+    assert _wake().run is None
+    assert snap.stream_of('bedroom') == 'AirPlay'
+
+
+def test_a_schedule_that_comes_due_while_another_plays_does_not_start_later(house):
+    """Wind down plays from 6:40 and the user turns it off at 6:57. Wake up does not play that day."""
+    snap, plexamp, plex = house
+    wind = _automation(id='wind', name='Wind down', starter='manual', days=[], start=None, player_ids=['office'])
+    automations_dal.save(wind)
+    run.start('wind', _at(-5), snap, plexamp, plex)
+    run.tick(_at(0), snap, plexamp, plex)
+    wind = next(a for a in automations_dal.get_all() if a.id == 'wind')
+    automations_dal.save(wind.model_copy(update={'enabled': False}))
+    for minute in (12, 13):
+        run.tick(_at(minute), snap, plexamp, plex)
+    assert all(a.run is None for a in automations_dal.get_all())
+    assert snap.stream_of('bedroom') == 'AirPlay'
+
+
+def test_a_failed_schedule_start_puts_the_players_back_and_tries_again_in_its_first_minute(house):
     snap, plexamp, plex = house
     server = plex.server
     plex.server = lambda: (_ for _ in ()).throw(LookupError('no server'))
     run.tick(_at(0), snap, plexamp, plex)
-    wake = _wake()
-    assert wake.run is not None and wake.run.state == 'starting'
-    assert snap.stream_of('bedroom') == 'PlexAmp'
+    assert _wake().run is None
+    assert (snap.stream_of('bedroom'), snap.stream_of('kitchen')) == ('AirPlay', 'Spotify')
+    assert snap.muted['office'] is False
+
     plex.server = server
-    run.tick(_at(0.1), snap, plexamp, plex)
+    run.tick(_at(0.5), snap, plexamp, plex)
     wake = _wake()
     assert wake.run is not None and wake.run.state == 'playing'
     assert wake.run.previous_streams == {'bedroom': 'AirPlay', 'kitchen': 'Spotify'}
+
+
+def test_a_failed_schedule_start_after_its_first_minute_does_not_play_that_day(house):
+    snap, plexamp, plex = house
+    server = plex.server
+    plex.server = lambda: (_ for _ in ()).throw(LookupError('no server'))
+    for minute in (0, 0.5, 1):
+        run.tick(_at(minute), snap, plexamp, plex)
+    plex.server = server
+    run.tick(_at(1.5), snap, plexamp, plex)
+    assert _wake().run is None
+    assert snap.stream_of('bedroom') == 'AirPlay'
 
 
 def test_start_plays_a_manual_automation(house):
