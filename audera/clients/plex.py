@@ -11,7 +11,7 @@ from typing import Optional
 import httpx
 
 import audera
-from audera.models.plex import Playlist, PlexServer
+from audera.models.plex import Playlist, PlayQueue, PlexServer
 
 CLIENT_ID = str(uuid.uuid4())
 HEADERS = {
@@ -105,7 +105,12 @@ class PlexClient:
                     httpx.get(f'{conn["uri"]}/identity', headers=HEADERS, timeout=3).raise_for_status()
                 except httpx.HTTPError:
                     continue
-                return PlexServer(name=resource['name'], uri=conn['uri'], access_token=resource['accessToken'])
+                return PlexServer(
+                    name=resource['name'],
+                    uri=conn['uri'],
+                    access_token=resource['accessToken'],
+                    machine_id=resource['clientIdentifier'],
+                )
         raise LookupError('Audera could not reach a Plex Media Server for this Plex account.')
 
     def playlists(self, server: PlexServer) -> list[Playlist]:
@@ -123,3 +128,18 @@ class PlexClient:
             )
             for item in resp.json()['MediaContainer'].get('Metadata', [])
         ]
+
+    def create_play_queue(self, server: PlexServer, playlist: Playlist) -> PlayQueue:
+        """Creates a play queue from `playlist` on the server, and returns it.
+
+        PlexAmp plays nothing from a playlist key, so Audera gives PlexAmp a play queue.
+        """
+        resp = httpx.post(
+            f'{server.uri}/playQueues',
+            params={'type': 'audio', 'playlistID': playlist.key, 'shuffle': '0', 'repeat': '0'},
+            headers={**HEADERS, 'X-Plex-Token': server.access_token},
+            timeout=10,
+        )
+        resp.raise_for_status()
+        container = resp.json()['MediaContainer']
+        return PlayQueue(id=container['playQueueID'], first_key=container['Metadata'][0]['key'])

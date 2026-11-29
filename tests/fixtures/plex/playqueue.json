@@ -1,0 +1,2567 @@
+{
+  "MediaContainer": {
+    "size": 21,
+    "identifier": "com.plexapp.plugins.library",
+    "mediaTagPrefix": "/system/bundle/media/flags/",
+    "mediaTagVersion": 1792751798,
+    "playQueueID": 5131,
+    "playQueuePlaylistID": 114191,
+    "playQueuePlaylistTitle": "\u2764\ufe0f Tracks",
+    "playQueueSelectedItemID": 250262,
+    "playQueueSelectedItemOffset": 0,
+    "playQueueSelectedMetadataItemID": "167572",
+    "playQueueShuffled": false,
+    "playQueueTotalCount": 59,
+    "playQueueVersion": 1,
+    "Metadata": [
+      {
+        "playQueueItemID": 250262,
+        "ratingKey": "167572",
+        "key": "/library/metadata/167572",
+        "parentRatingKey": "94569",
+        "grandparentRatingKey": "94568",
+        "guid": "plex://track/5d07cdbc403c640290f5957c",
+        "parentGuid": "plex://album/5d07c17c403c64029084aeb6",
+        "grandparentGuid": "plex://artist/5d07bbfd403c6402904a6478",
+        "parentStudio": "Geffen",
+        "type": "track",
+        "title": "Here I Go Again",
+        "grandparentKey": "/library/metadata/94568",
+        "parentKey": "/library/metadata/94569",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Whitesnake",
+        "parentTitle": "Whitesnake",
+        "summary": "",
+        "index": 4,
+        "parentIndex": 1,
+        "ratingCount": 595640,
+        "userRating": 10.0,
+        "viewCount": 7,
+        "skipCount": 1,
+        "lastViewedAt": 1791222415,
+        "lastRatedAt": 1772340313,
+        "parentYear": 1987,
+        "thumb": "/library/metadata/94569/thumb/1790317118",
+        "art": "/library/metadata/94568/art/1795161265",
+        "parentThumb": "/library/metadata/94569/thumb/1790317118",
+        "grandparentThumb": "/library/metadata/94568/thumb/1795161265",
+        "grandparentArt": "/library/metadata/94568/art/1795161265",
+        "duration": 275293,
+        "addedAt": 1773286785,
+        "updatedAt": 1795161267,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 161209,
+            "duration": 275293,
+            "bitrate": 871,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 161552,
+                "key": "/library/parts/161552/1789320098/file.flac",
+                "duration": 275293,
+                "file": "/data/music/Whitesnake/Whitesnake/Whitesnake_Whitesnake_04_Here I Go Again.flac",
+                "size": 30599917,
+                "container": "flac",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 385534,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 871,
+                    "albumGain": "-6.00",
+                    "albumPeak": "0.999969",
+                    "albumRange": "4.699140",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 16,
+                    "gain": "-6.00",
+                    "loudness": "-15.24",
+                    "lra": "7.60",
+                    "peak": "0.796234",
+                    "samplingRate": 44100,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Here I Go Again",
+            "type": "coverPoster",
+            "url": "/library/metadata/94568/thumb/1795161265"
+          },
+          {
+            "alt": "Here I Go Again",
+            "type": "background",
+            "url": "/library/metadata/94568/art/1795161265"
+          }
+        ],
+        "Genre": [
+          {
+            "id": 75467,
+            "filter": "genre=75467",
+            "tag": "Pop/Rock"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://cddc58a9-c9b8-3c90-ad93-cd509fbe66a7"
+          }
+        ],
+        "Mood": [
+          {
+            "id": 75910,
+            "filter": "mood=75910",
+            "tag": "Searching"
+          },
+          {
+            "id": 75866,
+            "filter": "mood=75866",
+            "tag": "Earnest"
+          },
+          {
+            "id": 252014,
+            "filter": "mood=252014",
+            "tag": "Fiery"
+          },
+          {
+            "id": 75867,
+            "filter": "mood=75867",
+            "tag": "Reflective"
+          },
+          {
+            "id": 251704,
+            "filter": "mood=251704",
+            "tag": "Cathartic"
+          },
+          {
+            "id": 75903,
+            "filter": "mood=75903",
+            "tag": "Melancholy"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250263,
+        "ratingKey": "163904",
+        "key": "/library/metadata/163904",
+        "parentRatingKey": "163903",
+        "grandparentRatingKey": "145244",
+        "guid": "plex://track/5d07cea3403c6402900a8920",
+        "parentGuid": "plex://album/5d07c36e403c64029096c376",
+        "grandparentGuid": "plex://artist/5d07bbfd403c6402904a65ad",
+        "parentStudio": "Warner Music",
+        "type": "track",
+        "title": "The Road to Hell (Part 2)",
+        "titleSort": "Road to Hell (Part 2)",
+        "grandparentKey": "/library/metadata/145244",
+        "parentKey": "/library/metadata/163903",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Chris Rea",
+        "parentTitle": "The Platinum Collection",
+        "summary": "",
+        "index": 1,
+        "parentIndex": 1,
+        "ratingCount": 19019,
+        "userRating": 10.0,
+        "viewCount": 20,
+        "skipCount": 5,
+        "lastViewedAt": 1791222680,
+        "lastRatedAt": 1772669097,
+        "parentYear": 2006,
+        "thumb": "/library/metadata/163903/thumb/1789369693",
+        "art": "/library/metadata/145244/art/1794729401",
+        "parentThumb": "/library/metadata/163903/thumb/1789369693",
+        "grandparentThumb": "/library/metadata/145244/thumb/1794729401",
+        "grandparentArt": "/library/metadata/145244/art/1794729401",
+        "duration": 267306,
+        "addedAt": 1772625842,
+        "updatedAt": 1794729409,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 157719,
+            "duration": 267306,
+            "bitrate": 979,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 158062,
+                "key": "/library/parts/158062/1795537917/file.flac",
+                "duration": 267306,
+                "file": "/data/music/Chris Rea/The Platinum Collection/Chris Rea_The Platinum Collection_01_The Road to Hell, Part 2.flac",
+                "size": 33088118,
+                "container": "flac",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 377764,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 979,
+                    "albumGain": "-7.91",
+                    "albumPeak": "0.988678",
+                    "albumRange": "5.708207",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 16,
+                    "gain": "-7.91",
+                    "loudness": "-10.28",
+                    "lra": "2.50",
+                    "peak": "0.917908",
+                    "samplingRate": 44100,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "The Road to Hell (Part 2)",
+            "type": "coverPoster",
+            "url": "/library/metadata/145244/thumb/1794729401"
+          },
+          {
+            "alt": "The Road to Hell (Part 2)",
+            "type": "background",
+            "url": "/library/metadata/145244/art/1794729401"
+          }
+        ],
+        "Genre": [
+          {
+            "id": 75467,
+            "filter": "genre=75467",
+            "tag": "Pop/Rock"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://f43dcd41-ae5a-45fb-b0cd-71d0e16f5b09"
+          }
+        ],
+        "Mood": [
+          {
+            "id": 75911,
+            "filter": "mood=75911",
+            "tag": "Brooding"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250264,
+        "ratingKey": "163908",
+        "key": "/library/metadata/163908",
+        "parentRatingKey": "163903",
+        "grandparentRatingKey": "145244",
+        "guid": "plex://track/5d07cdea403c640290f9f688",
+        "parentGuid": "plex://album/5d07c36e403c64029096c376",
+        "grandparentGuid": "plex://artist/5d07bbfd403c6402904a65ad",
+        "parentStudio": "Warner Music",
+        "type": "track",
+        "title": "Fool (If You Think It\u2019s Over)",
+        "grandparentKey": "/library/metadata/145244",
+        "parentKey": "/library/metadata/163903",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Chris Rea",
+        "parentTitle": "The Platinum Collection",
+        "summary": "",
+        "index": 5,
+        "parentIndex": 1,
+        "ratingCount": 88558,
+        "userRating": 10.0,
+        "viewCount": 22,
+        "skipCount": 1,
+        "lastViewedAt": 1791222921,
+        "lastRatedAt": 1772806429,
+        "parentYear": 2006,
+        "thumb": "/library/metadata/163903/thumb/1789369693",
+        "art": "/library/metadata/145244/art/1794729401",
+        "parentThumb": "/library/metadata/163903/thumb/1789369693",
+        "grandparentThumb": "/library/metadata/145244/thumb/1794729401",
+        "grandparentArt": "/library/metadata/145244/art/1794729401",
+        "duration": 243426,
+        "addedAt": 1772625842,
+        "updatedAt": 1794729409,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 157723,
+            "duration": 243426,
+            "bitrate": 987,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 158066,
+                "key": "/library/parts/158066/1795537918/file.flac",
+                "duration": 243426,
+                "file": "/data/music/Chris Rea/The Platinum Collection/Chris Rea_The Platinum Collection_05_Fool (If You Think It\u2019s Over).flac",
+                "size": 30416049,
+                "container": "flac",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 377768,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 987,
+                    "albumGain": "-7.91",
+                    "albumPeak": "0.988678",
+                    "albumRange": "5.708207",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 16,
+                    "gain": "-7.91",
+                    "loudness": "-10.75",
+                    "lra": "8.70",
+                    "peak": "0.937500",
+                    "samplingRate": 44100,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Fool (If You Think It\u2019s Over)",
+            "type": "coverPoster",
+            "url": "/library/metadata/145244/thumb/1794729401"
+          },
+          {
+            "alt": "Fool (If You Think It\u2019s Over)",
+            "type": "background",
+            "url": "/library/metadata/145244/art/1794729401"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://16b4646e-4b27-4ae8-b533-cb629d989255"
+          }
+        ],
+        "Mood": [
+          {
+            "id": 76229,
+            "filter": "mood=76229",
+            "tag": "Sentimental"
+          },
+          {
+            "id": 76021,
+            "filter": "mood=76021",
+            "tag": "Yearning"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250265,
+        "ratingKey": "163906",
+        "key": "/library/metadata/163906",
+        "parentRatingKey": "163903",
+        "grandparentRatingKey": "145244",
+        "guid": "plex://track/5d07cdf7403c640290fb2721",
+        "parentGuid": "plex://album/5d07c36e403c64029096c376",
+        "grandparentGuid": "plex://artist/5d07bbfd403c6402904a65ad",
+        "parentStudio": "Warner Music",
+        "type": "track",
+        "title": "Josephine",
+        "grandparentKey": "/library/metadata/145244",
+        "parentKey": "/library/metadata/163903",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Chris Rea",
+        "parentTitle": "The Platinum Collection",
+        "summary": "",
+        "index": 3,
+        "parentIndex": 1,
+        "ratingCount": 195918,
+        "userRating": 10.0,
+        "viewCount": 20,
+        "lastViewedAt": 1791223168,
+        "lastRatedAt": 1772806438,
+        "parentYear": 2006,
+        "thumb": "/library/metadata/163903/thumb/1789369693",
+        "art": "/library/metadata/145244/art/1794729401",
+        "parentThumb": "/library/metadata/163903/thumb/1789369693",
+        "grandparentThumb": "/library/metadata/145244/thumb/1794729401",
+        "grandparentArt": "/library/metadata/145244/art/1794729401",
+        "duration": 269986,
+        "addedAt": 1772625842,
+        "updatedAt": 1794729409,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 157721,
+            "duration": 269986,
+            "bitrate": 1003,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 158064,
+                "key": "/library/parts/158064/1795537918/file.flac",
+                "duration": 269986,
+                "file": "/data/music/Chris Rea/The Platinum Collection/Chris Rea_The Platinum Collection_03_Josephine.flac",
+                "size": 34231075,
+                "container": "flac",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 377766,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 1003,
+                    "albumGain": "-7.91",
+                    "albumPeak": "0.988678",
+                    "albumRange": "5.708207",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 16,
+                    "gain": "-7.91",
+                    "loudness": "-10.76",
+                    "lra": "3.50",
+                    "peak": "0.988586",
+                    "samplingRate": 44100,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Josephine",
+            "type": "coverPoster",
+            "url": "/library/metadata/145244/thumb/1794729401"
+          },
+          {
+            "alt": "Josephine",
+            "type": "background",
+            "url": "/library/metadata/145244/art/1794729401"
+          }
+        ],
+        "Genre": [
+          {
+            "id": 75467,
+            "filter": "genre=75467",
+            "tag": "Pop/Rock"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://0485f557-eeb0-435a-8a8a-bc68171b5cae"
+          }
+        ],
+        "Mood": [
+          {
+            "id": 76229,
+            "filter": "mood=76229",
+            "tag": "Sentimental"
+          },
+          {
+            "id": 76021,
+            "filter": "mood=76021",
+            "tag": "Yearning"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250266,
+        "ratingKey": "163907",
+        "key": "/library/metadata/163907",
+        "parentRatingKey": "163903",
+        "grandparentRatingKey": "145244",
+        "guid": "plex://track/5d07cdea403c640290f9f68b",
+        "parentGuid": "plex://album/5d07c36e403c64029096c376",
+        "grandparentGuid": "plex://artist/5d07bbfd403c6402904a65ad",
+        "parentStudio": "Warner Music",
+        "type": "track",
+        "title": "Let\u2019s Dance",
+        "grandparentKey": "/library/metadata/145244",
+        "parentKey": "/library/metadata/163903",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Chris Rea",
+        "parentTitle": "The Platinum Collection",
+        "summary": "",
+        "index": 4,
+        "parentIndex": 1,
+        "ratingCount": 58902,
+        "userRating": 10.0,
+        "viewCount": 16,
+        "lastViewedAt": 1791223385,
+        "lastRatedAt": 1772806449,
+        "parentYear": 2006,
+        "thumb": "/library/metadata/163903/thumb/1789369693",
+        "art": "/library/metadata/145244/art/1794729401",
+        "parentThumb": "/library/metadata/163903/thumb/1789369693",
+        "grandparentThumb": "/library/metadata/145244/thumb/1794729401",
+        "grandparentArt": "/library/metadata/145244/art/1794729401",
+        "duration": 254306,
+        "addedAt": 1772625842,
+        "updatedAt": 1794729409,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 157722,
+            "duration": 254306,
+            "bitrate": 1013,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 158065,
+                "key": "/library/parts/158065/1795537918/file.flac",
+                "duration": 254306,
+                "file": "/data/music/Chris Rea/The Platinum Collection/Chris Rea_The Platinum Collection_04_Let\u2019s Dance.flac",
+                "size": 32588521,
+                "container": "flac",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 377767,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 1013,
+                    "albumGain": "-7.91",
+                    "albumPeak": "0.988678",
+                    "albumRange": "5.708207",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 16,
+                    "gain": "-7.91",
+                    "loudness": "-10.28",
+                    "lra": "3.61",
+                    "peak": "0.988586",
+                    "samplingRate": 44100,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Let\u2019s Dance",
+            "type": "coverPoster",
+            "url": "/library/metadata/145244/thumb/1794729401"
+          },
+          {
+            "alt": "Let\u2019s Dance",
+            "type": "background",
+            "url": "/library/metadata/145244/art/1794729401"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://fa014ead-5bd4-4866-ad7b-b4588e35c603"
+          }
+        ],
+        "Mood": [
+          {
+            "id": 75587,
+            "filter": "mood=75587",
+            "tag": "Rousing"
+          },
+          {
+            "id": 76193,
+            "filter": "mood=76193",
+            "tag": "Happy"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250267,
+        "ratingKey": "163912",
+        "key": "/library/metadata/163912",
+        "parentRatingKey": "163903",
+        "grandparentRatingKey": "145244",
+        "guid": "plex://track/5d07d6dd403c640290a6933a",
+        "parentGuid": "plex://album/5d07c36e403c64029096c376",
+        "grandparentGuid": "plex://artist/5d07bbfd403c6402904a65ad",
+        "parentStudio": "Warner Music",
+        "type": "track",
+        "title": "On the Beach",
+        "grandparentKey": "/library/metadata/145244",
+        "parentKey": "/library/metadata/163903",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Chris Rea",
+        "parentTitle": "The Platinum Collection",
+        "summary": "",
+        "index": 9,
+        "parentIndex": 1,
+        "ratingCount": 132699,
+        "userRating": 10.0,
+        "viewCount": 13,
+        "lastViewedAt": 1788892801,
+        "lastRatedAt": 1772806454,
+        "parentYear": 2006,
+        "thumb": "/library/metadata/163903/thumb/1789369693",
+        "art": "/library/metadata/145244/art/1794729401",
+        "parentThumb": "/library/metadata/163903/thumb/1789369693",
+        "grandparentThumb": "/library/metadata/145244/thumb/1794729401",
+        "grandparentArt": "/library/metadata/145244/art/1794729401",
+        "duration": 223480,
+        "addedAt": 1772625842,
+        "updatedAt": 1794729410,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 157727,
+            "duration": 223480,
+            "bitrate": 956,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 158070,
+                "key": "/library/parts/158070/1795537918/file.flac",
+                "duration": 223480,
+                "file": "/data/music/Chris Rea/The Platinum Collection/Chris Rea_The Platinum Collection_09_On the Beach.flac",
+                "size": 27077076,
+                "container": "flac",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 377772,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 956,
+                    "albumGain": "-7.91",
+                    "albumPeak": "0.988678",
+                    "albumRange": "5.708207",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 16,
+                    "gain": "-7.91",
+                    "loudness": "-12.16",
+                    "lra": "4.31",
+                    "peak": "0.988220",
+                    "samplingRate": 44100,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "On the Beach",
+            "type": "coverPoster",
+            "url": "/library/metadata/145244/thumb/1794729401"
+          },
+          {
+            "alt": "On the Beach",
+            "type": "background",
+            "url": "/library/metadata/145244/art/1794729401"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://1be93b5a-8086-4723-b5fc-708c41d2dcb6"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250268,
+        "ratingKey": "163915",
+        "key": "/library/metadata/163915",
+        "parentRatingKey": "163903",
+        "grandparentRatingKey": "145244",
+        "guid": "plex://track/5d07cdea403c640290f9f6aa",
+        "parentGuid": "plex://album/5d07c36e403c64029096c376",
+        "grandparentGuid": "plex://artist/5d07bbfd403c6402904a65ad",
+        "parentStudio": "Warner Music",
+        "type": "track",
+        "title": "Auberge",
+        "grandparentKey": "/library/metadata/145244",
+        "parentKey": "/library/metadata/163903",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Chris Rea",
+        "parentTitle": "The Platinum Collection",
+        "summary": "",
+        "index": 12,
+        "parentIndex": 1,
+        "ratingCount": 67075,
+        "userRating": 10.0,
+        "viewCount": 16,
+        "lastViewedAt": 1791126014,
+        "lastRatedAt": 1772806461,
+        "parentYear": 2006,
+        "thumb": "/library/metadata/163903/thumb/1789369693",
+        "art": "/library/metadata/145244/art/1794729401",
+        "parentThumb": "/library/metadata/163903/thumb/1789369693",
+        "grandparentThumb": "/library/metadata/145244/thumb/1794729401",
+        "grandparentArt": "/library/metadata/145244/art/1794729401",
+        "duration": 282026,
+        "addedAt": 1772625842,
+        "updatedAt": 1794729410,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 157730,
+            "duration": 282026,
+            "bitrate": 1002,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 158073,
+                "key": "/library/parts/158073/1795537918/file.flac",
+                "duration": 282026,
+                "file": "/data/music/Chris Rea/The Platinum Collection/Chris Rea_The Platinum Collection_12_Auberge.flac",
+                "size": 35683859,
+                "container": "flac",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 377775,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 1002,
+                    "albumGain": "-7.91",
+                    "albumPeak": "0.988678",
+                    "albumRange": "5.708207",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 16,
+                    "gain": "-7.91",
+                    "loudness": "-10.16",
+                    "lra": "3.58",
+                    "peak": "0.949554",
+                    "samplingRate": 44100,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Auberge",
+            "type": "coverPoster",
+            "url": "/library/metadata/145244/thumb/1794729401"
+          },
+          {
+            "alt": "Auberge",
+            "type": "background",
+            "url": "/library/metadata/145244/art/1794729401"
+          }
+        ],
+        "Genre": [
+          {
+            "id": 75467,
+            "filter": "genre=75467",
+            "tag": "Pop/Rock"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://23b72c5c-0ffe-4cf6-894c-6768449a9bf4"
+          }
+        ],
+        "Mood": [
+          {
+            "id": 76021,
+            "filter": "mood=76021",
+            "tag": "Yearning"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250269,
+        "ratingKey": "157768",
+        "key": "/library/metadata/157768",
+        "parentRatingKey": "157755",
+        "grandparentRatingKey": "157130",
+        "guid": "plex://track/5d07cdb0403c640290f490d7",
+        "parentGuid": "plex://album/67e6e75711ad92dff3607c1b",
+        "grandparentGuid": "plex://artist/5d07bbfc403c6402904a6355",
+        "parentStudio": "Rhino",
+        "type": "track",
+        "title": "Dreams",
+        "grandparentKey": "/library/metadata/157130",
+        "parentKey": "/library/metadata/157755",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Fleetwood Mac",
+        "parentTitle": "Fleetwood Mac 1975 to 1987",
+        "summary": "",
+        "index": 2,
+        "parentIndex": 2,
+        "ratingCount": 984799,
+        "userRating": 10.0,
+        "viewCount": 4,
+        "skipCount": 1,
+        "lastViewedAt": 1788885927,
+        "lastRatedAt": 1773598644,
+        "parentYear": 2025,
+        "thumb": "/library/metadata/157755/thumb/1777618345",
+        "art": "/library/metadata/157130/art/1794729850",
+        "parentThumb": "/library/metadata/157755/thumb/1777618345",
+        "grandparentThumb": "/library/metadata/157130/thumb/1794729850",
+        "grandparentArt": "/library/metadata/157130/art/1794729850",
+        "duration": 257800,
+        "addedAt": 1772594497,
+        "updatedAt": 1794729853,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 152078,
+            "duration": 257800,
+            "bitrate": 882,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 152421,
+                "key": "/library/parts/152421/1795884968/file.flac",
+                "duration": 257800,
+                "file": "/data/music/Fleetwood Mac/Fleetwood Mac 1975 to 1987/Fleetwood Mac_Fleetwood Mac 1975 to 1987_02-02_Dreams.flac",
+                "size": 28483923,
+                "container": "flac",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 368154,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 884,
+                    "albumGain": "-9.32",
+                    "albumPeak": "1.059138",
+                    "albumRange": "9.818099",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 16,
+                    "gain": "-9.32",
+                    "loudness": "-12.35",
+                    "lra": "4.89",
+                    "peak": "0.988525",
+                    "samplingRate": 44100,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  },
+                  {
+                    "id": 368356,
+                    "key": "/library/streams/368356",
+                    "streamType": 4,
+                    "codec": "lrc",
+                    "format": "lrc",
+                    "minLines": "3",
+                    "provider": "com.plexapp.agents.lyricfind",
+                    "timed": "1",
+                    "displayTitle": "LRC",
+                    "extendedDisplayTitle": "LRC (External)"
+                  },
+                  {
+                    "id": 368357,
+                    "key": "/library/streams/368357",
+                    "streamType": 4,
+                    "codec": "txt",
+                    "format": "txt",
+                    "provider": "com.plexapp.agents.lyricfind",
+                    "displayTitle": "TXT",
+                    "extendedDisplayTitle": "TXT (External)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Dreams",
+            "type": "coverPoster",
+            "url": "/library/metadata/157130/thumb/1794729850"
+          },
+          {
+            "alt": "Dreams",
+            "type": "background",
+            "url": "/library/metadata/157130/art/1794729850"
+          }
+        ],
+        "Genre": [
+          {
+            "id": 75467,
+            "filter": "genre=75467",
+            "tag": "Pop/Rock"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://03016d3b-41eb-4bc1-bb57-eda1a932678b"
+          }
+        ],
+        "Mood": [
+          {
+            "id": 252007,
+            "filter": "mood=252007",
+            "tag": "Sensual"
+          },
+          {
+            "id": 75861,
+            "filter": "mood=75861",
+            "tag": "Bittersweet"
+          },
+          {
+            "id": 76021,
+            "filter": "mood=76021",
+            "tag": "Yearning"
+          },
+          {
+            "id": 76078,
+            "filter": "mood=76078",
+            "tag": "Poignant"
+          },
+          {
+            "id": 252065,
+            "filter": "mood=252065",
+            "tag": "Somber"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250270,
+        "ratingKey": "163078",
+        "key": "/library/metadata/163078",
+        "parentRatingKey": "163077",
+        "grandparentRatingKey": "163064",
+        "guid": "plex://track/5d07cdef403c640290fa770a",
+        "parentGuid": "plex://album/5d07c261403c6402908ce5aa",
+        "grandparentGuid": "plex://artist/5d07bbfc403c6402904a5e37",
+        "parentStudio": "Vertigo",
+        "type": "track",
+        "title": "Mama",
+        "grandparentKey": "/library/metadata/163064",
+        "parentKey": "/library/metadata/163077",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Genesis",
+        "parentTitle": "Turn It On Again: Best of \u201981\u2013\u201983",
+        "summary": "",
+        "index": 1,
+        "parentIndex": 1,
+        "ratingCount": 230545,
+        "userRating": 10.0,
+        "viewCount": 10,
+        "skipCount": 1,
+        "lastViewedAt": 1793388446,
+        "lastRatedAt": 1773957364,
+        "parentYear": 1991,
+        "thumb": "/library/metadata/163077/thumb/1779691947",
+        "art": "/library/metadata/163064/art/1794730119",
+        "parentThumb": "/library/metadata/163077/thumb/1779691947",
+        "grandparentThumb": "/library/metadata/163064/thumb/1794730119",
+        "grandparentArt": "/library/metadata/163064/art/1794730119",
+        "duration": 364106,
+        "addedAt": 1772606670,
+        "updatedAt": 1794730123,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 156958,
+            "duration": 364106,
+            "bitrate": 850,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 157301,
+                "key": "/library/parts/157301/1779187825/file.flac",
+                "duration": 364106,
+                "file": "/data/music/Genesis/Turn It On Again - Best of \u201981\u2013\u201983/Genesis_Turn It On Again - Best of \u201981\u2013\u201983_01_Mama.flac",
+                "size": 39021961,
+                "container": "flac",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 376567,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 850,
+                    "albumGain": "-3.18",
+                    "albumPeak": "0.999969",
+                    "albumRange": "7.304766",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 16,
+                    "gain": "-3.18",
+                    "loudness": "-15.66",
+                    "lra": "8.72",
+                    "peak": "0.999969",
+                    "samplingRate": 44100,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Mama",
+            "type": "coverPoster",
+            "url": "/library/metadata/163064/thumb/1794730119"
+          },
+          {
+            "alt": "Mama",
+            "type": "background",
+            "url": "/library/metadata/163064/art/1794730119"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://cdbb0b0e-03d7-4d50-a61d-91a796fdd908"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250271,
+        "ratingKey": "188906",
+        "key": "/library/metadata/188906",
+        "parentRatingKey": "188903",
+        "grandparentRatingKey": "145244",
+        "guid": "plex://track/5d07cdeb403c640290fa080d",
+        "parentGuid": "plex://album/5d07c1dc403c640290880774",
+        "grandparentGuid": "plex://artist/5d07bbfd403c6402904a65ad",
+        "parentStudio": "EastWest Records America",
+        "type": "track",
+        "title": "Shine, Shine, Shine",
+        "grandparentKey": "/library/metadata/145244",
+        "parentKey": "/library/metadata/188903",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Chris Rea",
+        "parentTitle": "Wired to the Moon",
+        "summary": "",
+        "index": 3,
+        "parentIndex": 1,
+        "ratingCount": 2351,
+        "userRating": 10.0,
+        "viewCount": 51,
+        "lastViewedAt": 1793462434,
+        "lastRatedAt": 1773957974,
+        "parentYear": 1984,
+        "thumb": "/library/metadata/188903/thumb/1789369701",
+        "art": "/library/metadata/145244/art/1794729401",
+        "parentThumb": "/library/metadata/188903/thumb/1789369701",
+        "grandparentThumb": "/library/metadata/145244/thumb/1794729401",
+        "grandparentArt": "/library/metadata/145244/art/1794729401",
+        "duration": 238912,
+        "addedAt": 1773603185,
+        "updatedAt": 1794729418,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 180925,
+            "duration": 238912,
+            "bitrate": 1411,
+            "audioChannels": 2,
+            "audioCodec": "pcm",
+            "container": "wav",
+            "audioProfile": "pcm_s16le",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 181268,
+                "key": "/library/parts/181268/1789050798/file.wav",
+                "duration": 238912,
+                "file": "/data/music/Chris Rea/Wired to the Moon/Chris Rea_Wired to the Moon_03_Shine, Shine, Shine.wav",
+                "size": 42223406,
+                "audioProfile": "pcm_s16le",
+                "container": "wav",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 417007,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "pcm",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 1411,
+                    "albumGain": "-5.44",
+                    "albumPeak": "1.000000",
+                    "albumRange": "9.351394",
+                    "gain": "-5.44",
+                    "loudness": "-13.15",
+                    "lra": "4.93",
+                    "peak": "1.000000",
+                    "profile": "pcm_s16le",
+                    "samplingRate": 44100,
+                    "displayTitle": "PCM (Stereo)",
+                    "extendedDisplayTitle": "PCM (Stereo)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Shine, Shine, Shine",
+            "type": "coverPoster",
+            "url": "/library/metadata/145244/thumb/1794729401"
+          },
+          {
+            "alt": "Shine, Shine, Shine",
+            "type": "background",
+            "url": "/library/metadata/145244/art/1794729401"
+          }
+        ],
+        "Genre": [
+          {
+            "id": 75467,
+            "filter": "genre=75467",
+            "tag": "Pop/Rock"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://d8036988-eb23-30fb-8d44-961337aa2111"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250272,
+        "ratingKey": "188698",
+        "key": "/library/metadata/188698",
+        "parentRatingKey": "188689",
+        "grandparentRatingKey": "145244",
+        "guid": "plex://track/5d07cdeb403c640290fa080f",
+        "parentGuid": "plex://album/5d07c30a403c64029093339b",
+        "grandparentGuid": "plex://artist/5d07bbfd403c6402904a65ad",
+        "parentStudio": "Polystar",
+        "type": "track",
+        "title": "Wired to the Moon",
+        "grandparentKey": "/library/metadata/145244",
+        "parentKey": "/library/metadata/188689",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Chris Rea",
+        "parentTitle": "Herzklopfen",
+        "summary": "",
+        "index": 9,
+        "parentIndex": 1,
+        "ratingCount": 8046,
+        "userRating": 10.0,
+        "viewCount": 44,
+        "lastViewedAt": 1793125728,
+        "lastRatedAt": 1773965001,
+        "parentYear": 1987,
+        "thumb": "/library/metadata/188689/thumb/1784363862",
+        "art": "/library/metadata/145244/art/1794729401",
+        "parentThumb": "/library/metadata/188689/thumb/1784363862",
+        "grandparentThumb": "/library/metadata/145244/thumb/1794729401",
+        "grandparentArt": "/library/metadata/145244/art/1794729401",
+        "duration": 322933,
+        "addedAt": 1773602573,
+        "updatedAt": 1794729407,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 180734,
+            "duration": 322933,
+            "bitrate": 807,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 181077,
+                "key": "/library/parts/181077/1779387937/file.flac",
+                "duration": 322933,
+                "file": "/data/music/Chris Rea/Herzklopfen/Chris Rea_Herzklopfen_09_Wired to the Moon.flac",
+                "size": 32602687,
+                "container": "flac",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 416800,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 807,
+                    "albumGain": "-0.79",
+                    "albumPeak": "0.881409",
+                    "albumRange": "8.125637",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 16,
+                    "gain": "-0.79",
+                    "loudness": "-17.99",
+                    "lra": "5.26",
+                    "peak": "0.734344",
+                    "samplingRate": 44100,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Wired to the Moon",
+            "type": "coverPoster",
+            "url": "/library/metadata/145244/thumb/1794729401"
+          },
+          {
+            "alt": "Wired to the Moon",
+            "type": "background",
+            "url": "/library/metadata/145244/art/1794729401"
+          }
+        ],
+        "Genre": [
+          {
+            "id": 75467,
+            "filter": "genre=75467",
+            "tag": "Pop/Rock"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://ddc8e330-39d7-3ed8-85c9-5238aa12671e"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250273,
+        "ratingKey": "144328",
+        "key": "/library/metadata/144328",
+        "parentRatingKey": "144327",
+        "grandparentRatingKey": "144326",
+        "guid": "plex://track/5d07ce87403c640290085028",
+        "parentGuid": "plex://album/5d07c1da403c64029087ef9b",
+        "grandparentGuid": "plex://artist/5d07bc10403c6402904b4886",
+        "parentStudio": "Manhattan",
+        "type": "track",
+        "title": "Beijing Demons",
+        "grandparentKey": "/library/metadata/144326",
+        "parentKey": "/library/metadata/144327",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "The Al Di Meola Project",
+        "parentTitle": "Tirami Su",
+        "summary": "",
+        "index": 1,
+        "parentIndex": 1,
+        "ratingCount": 136,
+        "userRating": 10.0,
+        "viewCount": 17,
+        "lastViewedAt": 1794698370,
+        "lastRatedAt": 1773969053,
+        "parentYear": 1987,
+        "thumb": "/library/metadata/144327/thumb/1787906136",
+        "parentThumb": "/library/metadata/144327/thumb/1787906136",
+        "grandparentThumb": "/library/metadata/144326/thumb/1794729362",
+        "duration": 386246,
+        "addedAt": 1772500218,
+        "updatedAt": 1794729363,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 139770,
+            "duration": 386246,
+            "bitrate": 320,
+            "audioChannels": 2,
+            "audioCodec": "mp3",
+            "container": "mp3",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 140113,
+                "key": "/library/parts/140113/1562049400/file.mp3",
+                "duration": 386246,
+                "file": "/data/music/The Al Di Meola Project/Tirami Su/The Al Di Meola Project_Tirami Su_01_Beijing Demons.mp3",
+                "size": 15451498,
+                "container": "mp3",
+                "Stream": [
+                  {
+                    "id": 349047,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "mp3",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 320,
+                    "albumGain": "-2.31",
+                    "albumPeak": "0.999969",
+                    "albumRange": "11.427231",
+                    "audioChannelLayout": "stereo",
+                    "gain": "-2.31",
+                    "loudness": "-15.69",
+                    "lra": "4.65",
+                    "peak": "0.956299",
+                    "samplingRate": 44100,
+                    "displayTitle": "MP3 (Stereo)",
+                    "extendedDisplayTitle": "MP3 (Stereo)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Beijing Demons",
+            "type": "coverPoster",
+            "url": "/library/metadata/144326/thumb/1794729362"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://11a70efd-e1f0-3f6a-8ff6-fc6da0c2a438"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250274,
+        "ratingKey": "196750",
+        "key": "/library/metadata/196750",
+        "parentRatingKey": "196747",
+        "grandparentRatingKey": "196690",
+        "guid": "plex://track/5d07ce39403c6402900170f7",
+        "parentGuid": "plex://album/5d07c245403c6402908bd7cf",
+        "grandparentGuid": "plex://artist/5d07bc06403c6402904acd49",
+        "parentStudio": "CGR Productions",
+        "type": "track",
+        "title": "Dreamwalk",
+        "grandparentKey": "/library/metadata/196690",
+        "parentKey": "/library/metadata/196747",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Peter White",
+        "parentTitle": "Excusez-Moi",
+        "originalTitle": "Peter White featuring Phil Kenzie",
+        "summary": "",
+        "index": 3,
+        "parentIndex": 1,
+        "ratingCount": 6784,
+        "userRating": 10.0,
+        "viewCount": 9,
+        "skipCount": 1,
+        "lastViewedAt": 1788910975,
+        "lastRatedAt": 1774284100,
+        "parentYear": 1992,
+        "thumb": "/library/metadata/196747/thumb/1794642289",
+        "art": "/library/metadata/196690/art/1794642288",
+        "parentThumb": "/library/metadata/196747/thumb/1794642289",
+        "grandparentThumb": "/library/metadata/196690/thumb/1794642288",
+        "grandparentArt": "/library/metadata/196690/art/1794642288",
+        "duration": 356075,
+        "addedAt": 1773785373,
+        "updatedAt": 1794642289,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 188146,
+            "duration": 356075,
+            "bitrate": 320,
+            "audioChannels": 2,
+            "audioCodec": "mp3",
+            "container": "mp3",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 188489,
+                "key": "/library/parts/188489/1791434531/file.mp3",
+                "duration": 356075,
+                "file": "/data/music/Peter White/Excusez-Moi/Peter White_Excusez-Moi_03_Dreamwalk.mp3",
+                "size": 14473419,
+                "container": "mp3",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 428113,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "mp3",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 320,
+                    "albumGain": "0.05",
+                    "albumPeak": "0.985260",
+                    "albumRange": "6.285423",
+                    "audioChannelLayout": "stereo",
+                    "gain": "0.05",
+                    "loudness": "-18.20",
+                    "lra": "6.04",
+                    "peak": "0.965302",
+                    "samplingRate": 44100,
+                    "displayTitle": "MP3 (Stereo)",
+                    "extendedDisplayTitle": "MP3 (Stereo)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Dreamwalk",
+            "type": "coverPoster",
+            "url": "/library/metadata/196690/thumb/1794642288"
+          },
+          {
+            "alt": "Dreamwalk",
+            "type": "background",
+            "url": "/library/metadata/196690/art/1794642288"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://be4ba5c1-c2ca-3a81-97ea-406b1fe1f17d"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250275,
+        "ratingKey": "115267",
+        "key": "/library/metadata/115267",
+        "parentRatingKey": "115261",
+        "grandparentRatingKey": "104500",
+        "guid": "plex://track/5d07cd93403c640290f1c308",
+        "parentGuid": "plex://album/5d07c17f403c64029084cb10",
+        "grandparentGuid": "plex://artist/5d07bbfc403c6402904a5f20",
+        "parentStudio": "Warner Bros. Records",
+        "type": "track",
+        "title": "Ride Across the River",
+        "grandparentKey": "/library/metadata/104500",
+        "parentKey": "/library/metadata/115261",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Dire Straits",
+        "parentTitle": "Brothers in Arms",
+        "summary": "",
+        "index": 6,
+        "parentIndex": 1,
+        "ratingCount": 209720,
+        "userRating": 10.0,
+        "viewCount": 35,
+        "skipCount": 3,
+        "lastViewedAt": 1788894109,
+        "lastRatedAt": 1774286689,
+        "parentYear": 1985,
+        "thumb": "/library/metadata/115261/thumb/1787469351",
+        "art": "/library/metadata/104500/art/1790923385",
+        "parentThumb": "/library/metadata/115261/thumb/1787469351",
+        "grandparentThumb": "/library/metadata/104500/thumb/1790923385",
+        "grandparentArt": "/library/metadata/104500/art/1790923385",
+        "duration": 418053,
+        "addedAt": 1772393983,
+        "updatedAt": 1790923386,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 113274,
+            "duration": 418053,
+            "bitrate": 2455,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 113617,
+                "key": "/library/parts/113617/1787371400/file.flac",
+                "duration": 418053,
+                "file": "/data/music/Dire Straits/Brothers in Arms/Dire Straits_Brothers in Arms_02-02_Ride Across the River.flac",
+                "size": 128495774,
+                "container": "flac",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 307443,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 2455,
+                    "albumGain": "0.71",
+                    "albumPeak": "1.002218",
+                    "albumRange": "9.758365",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 24,
+                    "gain": "0.71",
+                    "loudness": "-19.38",
+                    "lra": "7.53",
+                    "peak": "0.955309",
+                    "samplingRate": 88200,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  },
+                  {
+                    "id": 307458,
+                    "key": "/library/streams/307458",
+                    "streamType": 4,
+                    "codec": "lrc",
+                    "format": "lrc",
+                    "minLines": "3",
+                    "provider": "com.plexapp.agents.lyricfind",
+                    "timed": "1",
+                    "displayTitle": "LRC",
+                    "extendedDisplayTitle": "LRC (External)"
+                  },
+                  {
+                    "id": 307459,
+                    "key": "/library/streams/307459",
+                    "streamType": 4,
+                    "codec": "txt",
+                    "format": "txt",
+                    "provider": "com.plexapp.agents.lyricfind",
+                    "displayTitle": "TXT",
+                    "extendedDisplayTitle": "TXT (External)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Ride Across the River",
+            "type": "coverPoster",
+            "url": "/library/metadata/104500/thumb/1790923385"
+          },
+          {
+            "alt": "Ride Across the River",
+            "type": "background",
+            "url": "/library/metadata/104500/art/1790923385"
+          }
+        ],
+        "Genre": [
+          {
+            "id": 75467,
+            "filter": "genre=75467",
+            "tag": "Pop/Rock"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://f6e0c139-e656-4505-ae02-f5490fd46757"
+          }
+        ],
+        "Mood": [
+          {
+            "id": 75851,
+            "filter": "mood=75851",
+            "tag": "Laid-Back/Mellow"
+          },
+          {
+            "id": 75910,
+            "filter": "mood=75910",
+            "tag": "Searching"
+          },
+          {
+            "id": 75867,
+            "filter": "mood=75867",
+            "tag": "Reflective"
+          },
+          {
+            "id": 75861,
+            "filter": "mood=75861",
+            "tag": "Bittersweet"
+          },
+          {
+            "id": 251900,
+            "filter": "mood=251900",
+            "tag": "Wistful"
+          },
+          {
+            "id": 75638,
+            "filter": "mood=75638",
+            "tag": "Atmospheric"
+          },
+          {
+            "id": 77162,
+            "filter": "mood=77162",
+            "tag": "Autumnal"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250276,
+        "ratingKey": "141878",
+        "key": "/library/metadata/141878",
+        "parentRatingKey": "141874",
+        "grandparentRatingKey": "104500",
+        "guid": "plex://track/5d07cdc6403c640290f693fa",
+        "parentGuid": "plex://album/5d07c261403c6402908cde8c",
+        "grandparentGuid": "plex://artist/5d07bbfc403c6402904a5f20",
+        "parentStudio": "Vertigo",
+        "type": "track",
+        "title": "Fade to Black",
+        "grandparentKey": "/library/metadata/104500",
+        "parentKey": "/library/metadata/141874",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Dire Straits",
+        "parentTitle": "On Every Street",
+        "summary": "",
+        "index": 4,
+        "parentIndex": 1,
+        "ratingCount": 160038,
+        "userRating": 10.0,
+        "viewCount": 13,
+        "lastViewedAt": 1791643640,
+        "lastRatedAt": 1774545934,
+        "parentYear": 1991,
+        "thumb": "/library/metadata/141874/thumb/1789717632",
+        "art": "/library/metadata/104500/art/1790923385",
+        "parentThumb": "/library/metadata/141874/thumb/1789717632",
+        "grandparentThumb": "/library/metadata/104500/thumb/1790923385",
+        "grandparentArt": "/library/metadata/104500/art/1790923385",
+        "duration": 230533,
+        "addedAt": 1772492661,
+        "updatedAt": 1790923388,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 137507,
+            "duration": 230533,
+            "bitrate": 728,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 137850,
+                "key": "/library/parts/137850/1792485997/file.flac",
+                "duration": 230533,
+                "file": "/data/music/Dire Straits/On Every Street/Dire Straits_On Every Street_04_Fade to Black.flac",
+                "size": 21375949,
+                "container": "flac",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 345484,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 742,
+                    "albumGain": "-4.18",
+                    "albumPeak": "1.000000",
+                    "albumRange": "11.055207",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 16,
+                    "gain": "-4.18",
+                    "loudness": "-18.12",
+                    "lra": "4.66",
+                    "peak": "0.699127",
+                    "samplingRate": 44100,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  },
+                  {
+                    "id": 345497,
+                    "key": "/library/streams/345497",
+                    "streamType": 4,
+                    "codec": "txt",
+                    "format": "txt",
+                    "provider": "com.plexapp.agents.lyricfind",
+                    "displayTitle": "TXT",
+                    "extendedDisplayTitle": "TXT (External)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Fade to Black",
+            "type": "coverPoster",
+            "url": "/library/metadata/104500/thumb/1790923385"
+          },
+          {
+            "alt": "Fade to Black",
+            "type": "background",
+            "url": "/library/metadata/104500/art/1790923385"
+          }
+        ],
+        "Genre": [
+          {
+            "id": 75467,
+            "filter": "genre=75467",
+            "tag": "Pop/Rock"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://04a91a3b-6e36-3284-bef2-3916cde72005"
+          }
+        ],
+        "Mood": [
+          {
+            "id": 76021,
+            "filter": "mood=76021",
+            "tag": "Yearning"
+          },
+          {
+            "id": 75911,
+            "filter": "mood=75911",
+            "tag": "Brooding"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250277,
+        "ratingKey": "166374",
+        "key": "/library/metadata/166374",
+        "parentRatingKey": "103794",
+        "grandparentRatingKey": "103793",
+        "guid": "plex://track/5d07cdf5403c640290fb0939",
+        "parentGuid": "plex://album/5d07c187403c640290850be2",
+        "grandparentGuid": "plex://artist/5d07bc08403c6402904ae800",
+        "type": "track",
+        "title": "High Landrons",
+        "grandparentKey": "/library/metadata/103793",
+        "parentKey": "/library/metadata/103794",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Eric Johnson",
+        "parentTitle": "Ah Via Musicom",
+        "summary": "",
+        "index": 4,
+        "parentIndex": 1,
+        "ratingCount": 29724,
+        "userRating": 10.0,
+        "viewCount": 9,
+        "lastViewedAt": 1788910644,
+        "lastRatedAt": 1774971024,
+        "parentYear": 1990,
+        "thumb": "/library/metadata/103794/thumb/1788159675",
+        "art": "/library/metadata/103793/art/1790839799",
+        "parentThumb": "/library/metadata/103794/thumb/1788159675",
+        "grandparentThumb": "/library/metadata/103793/thumb/1790839799",
+        "grandparentArt": "/library/metadata/103793/art/1790839799",
+        "duration": 345973,
+        "addedAt": 1773285529,
+        "updatedAt": 1790839799,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 160075,
+            "duration": 345973,
+            "bitrate": 922,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 160418,
+                "key": "/library/parts/160418/1773285446/file.flac",
+                "duration": 345973,
+                "file": "/data/music/Eric Johnson/Ah Via Musicom/Eric Johnson_Ah Via Musicom_04_High Landrons.flac",
+                "size": 39862029,
+                "container": "flac",
+                "Stream": [
+                  {
+                    "id": 383536,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 922,
+                    "albumGain": "-2.86",
+                    "albumPeak": "1.000000",
+                    "albumRange": "7.702638",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 16,
+                    "gain": "-2.86",
+                    "loudness": "-15.51",
+                    "lra": "2.45",
+                    "peak": "0.929810",
+                    "samplingRate": 44100,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "High Landrons",
+            "type": "coverPoster",
+            "url": "/library/metadata/103793/thumb/1790839799"
+          },
+          {
+            "alt": "High Landrons",
+            "type": "background",
+            "url": "/library/metadata/103793/art/1790839799"
+          }
+        ],
+        "Genre": [
+          {
+            "id": 75467,
+            "filter": "genre=75467",
+            "tag": "Pop/Rock"
+          },
+          {
+            "id": 78573,
+            "filter": "genre=78573",
+            "tag": "Jazz"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://5c9713a0-1416-3495-afd2-0c10cf729fd1"
+          }
+        ],
+        "Mood": [
+          {
+            "id": 75910,
+            "filter": "mood=75910",
+            "tag": "Searching"
+          },
+          {
+            "id": 251802,
+            "filter": "mood=251802",
+            "tag": "Urgent"
+          },
+          {
+            "id": 75525,
+            "filter": "mood=75525",
+            "tag": "Bright"
+          },
+          {
+            "id": 75862,
+            "filter": "mood=75862",
+            "tag": "Literate"
+          },
+          {
+            "id": 75866,
+            "filter": "mood=75866",
+            "tag": "Earnest"
+          },
+          {
+            "id": 76078,
+            "filter": "mood=76078",
+            "tag": "Poignant"
+          },
+          {
+            "id": 76042,
+            "filter": "mood=76042",
+            "tag": "Passionate"
+          },
+          {
+            "id": 76021,
+            "filter": "mood=76021",
+            "tag": "Yearning"
+          },
+          {
+            "id": 75641,
+            "filter": "mood=75641",
+            "tag": "Confident"
+          },
+          {
+            "id": 75587,
+            "filter": "mood=75587",
+            "tag": "Rousing"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250278,
+        "ratingKey": "188773",
+        "key": "/library/metadata/188773",
+        "parentRatingKey": "145245",
+        "grandparentRatingKey": "145244",
+        "guid": "plex://track/5d07cdb7403c640290f5213f",
+        "parentGuid": "plex://album/5d07c228403c6402908acfdd",
+        "grandparentGuid": "plex://artist/5d07bbfd403c6402904a65ad",
+        "parentStudio": "Magnet",
+        "type": "track",
+        "title": "Auf immer und ewig",
+        "grandparentKey": "/library/metadata/145244",
+        "parentKey": "/library/metadata/145245",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Chris Rea",
+        "parentTitle": "On the Beach",
+        "summary": "",
+        "index": 10,
+        "parentIndex": 1,
+        "ratingCount": 6581,
+        "userRating": 10.0,
+        "viewCount": 47,
+        "skipCount": 5,
+        "lastViewedAt": 1791598012,
+        "lastRatedAt": 1775264437,
+        "parentYear": 1986,
+        "thumb": "/library/metadata/145245/thumb/1789369692",
+        "art": "/library/metadata/145244/art/1794729401",
+        "parentThumb": "/library/metadata/145245/thumb/1789369692",
+        "grandparentThumb": "/library/metadata/145244/thumb/1794729401",
+        "grandparentArt": "/library/metadata/145244/art/1794729401",
+        "duration": 251506,
+        "addedAt": 1773602793,
+        "updatedAt": 1794729409,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 180805,
+            "duration": 251506,
+            "bitrate": 803,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 181148,
+                "key": "/library/parts/181148/1789050858/file.flac",
+                "duration": 251506,
+                "file": "/data/music/Chris Rea/On the Beach/Chris Rea_On the Beach_10_Auf immer und ewig.flac",
+                "size": 25576852,
+                "container": "flac",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 416872,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 803,
+                    "albumGain": "-0.02",
+                    "albumPeak": "0.893646",
+                    "albumRange": "7.908790",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 16,
+                    "gain": "-0.02",
+                    "loudness": "-18.95",
+                    "lra": "3.89",
+                    "peak": "0.874207",
+                    "samplingRate": 44100,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Auf immer und ewig",
+            "type": "coverPoster",
+            "url": "/library/metadata/145244/thumb/1794729401"
+          },
+          {
+            "alt": "Auf immer und ewig",
+            "type": "background",
+            "url": "/library/metadata/145244/art/1794729401"
+          }
+        ],
+        "Genre": [
+          {
+            "id": 75467,
+            "filter": "genre=75467",
+            "tag": "Pop/Rock"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://390af521-cc73-4fb3-8d22-e0fe0b456445"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250279,
+        "ratingKey": "206366",
+        "key": "/library/metadata/206366",
+        "parentRatingKey": "206362",
+        "grandparentRatingKey": "206361",
+        "guid": "plex://track/69cc9c00936d1452ab6322a6",
+        "parentGuid": "plex://album/69cc9bff936d1452ab6321ff",
+        "grandparentGuid": "plex://artist/601daa02c34832002cf10299",
+        "parentStudio": "[no label]",
+        "type": "track",
+        "title": "The Snow Job",
+        "titleSort": "Snow Job",
+        "grandparentKey": "/library/metadata/206361",
+        "parentKey": "/library/metadata/206362",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Jack Gardiner",
+        "parentTitle": "Kintsugi",
+        "originalTitle": "Jack Gardiner & Matteo Mancuso",
+        "summary": "",
+        "index": 4,
+        "parentIndex": 1,
+        "ratingCount": 1233,
+        "userRating": 10.0,
+        "viewCount": 9,
+        "skipCount": 1,
+        "lastViewedAt": 1788891413,
+        "lastRatedAt": 1775787723,
+        "parentYear": 2026,
+        "thumb": "/library/metadata/206362/thumb/1782371762",
+        "parentThumb": "/library/metadata/206362/thumb/1782371762",
+        "grandparentThumb": "/library/metadata/206361/thumb/1794296652",
+        "duration": 234083,
+        "addedAt": 1775787527,
+        "updatedAt": 1794296653,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 197580,
+            "duration": 234083,
+            "bitrate": 1581,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 197923,
+                "key": "/library/parts/197923/1782282516/file.flac",
+                "duration": 234083,
+                "file": "/data/music/Jack Gardiner/Kintsugi/Jack Gardiner - Kintsugi - 04 The Snow Job feat. Matteo Mancuso.flac",
+                "size": 46632428,
+                "container": "flac",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 455125,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 1581,
+                    "albumGain": "-5.70",
+                    "albumPeak": "1.000000",
+                    "albumRange": "8.025167",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 24,
+                    "gain": "-5.70",
+                    "loudness": "-14.03",
+                    "lra": "5.76",
+                    "peak": "1.000000",
+                    "samplingRate": 44100,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "The Snow Job",
+            "type": "coverPoster",
+            "url": "/library/metadata/206361/thumb/1794296652"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://d6b40571-7341-4a82-9a2f-82ae583fa55a"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250280,
+        "ratingKey": "206372",
+        "key": "/library/metadata/206372",
+        "parentRatingKey": "206362",
+        "grandparentRatingKey": "206361",
+        "guid": "plex://track/69cc9c00936d1452ab6322b7",
+        "parentGuid": "plex://album/69cc9bff936d1452ab6321ff",
+        "grandparentGuid": "plex://artist/601daa02c34832002cf10299",
+        "parentStudio": "[no label]",
+        "type": "track",
+        "title": "Place To Be",
+        "grandparentKey": "/library/metadata/206361",
+        "parentKey": "/library/metadata/206362",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Jack Gardiner",
+        "parentTitle": "Kintsugi",
+        "originalTitle": "Jack Gardiner & Mariko Muranaka",
+        "summary": "",
+        "index": 10,
+        "parentIndex": 1,
+        "ratingCount": 641,
+        "userRating": 10.0,
+        "viewCount": 13,
+        "lastViewedAt": 1788884143,
+        "lastRatedAt": 1776193168,
+        "parentYear": 2026,
+        "thumb": "/library/metadata/206362/thumb/1782371762",
+        "parentThumb": "/library/metadata/206362/thumb/1782371762",
+        "grandparentThumb": "/library/metadata/206361/thumb/1794296652",
+        "duration": 366000,
+        "addedAt": 1775787527,
+        "updatedAt": 1794296653,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 197586,
+            "duration": 366000,
+            "bitrate": 1286,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 197929,
+                "key": "/library/parts/197929/1782282516/file.flac",
+                "duration": 366000,
+                "file": "/data/music/Jack Gardiner/Kintsugi/Jack Gardiner - Kintsugi - 10 Place To Be feat. Mariko Muranaka.flac",
+                "size": 59193268,
+                "container": "flac",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 455131,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 1286,
+                    "albumGain": "-5.70",
+                    "albumPeak": "1.000000",
+                    "albumRange": "8.025167",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 24,
+                    "gain": "-5.70",
+                    "loudness": "-15.55",
+                    "lra": "10.62",
+                    "peak": "0.895022",
+                    "samplingRate": 44100,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Place To Be",
+            "type": "coverPoster",
+            "url": "/library/metadata/206361/thumb/1794296652"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://2d4d5c37-a992-4674-8912-d306ede733e5"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250281,
+        "ratingKey": "167301",
+        "key": "/library/metadata/167301",
+        "parentRatingKey": "97083",
+        "grandparentRatingKey": "97082",
+        "guid": "plex://track/5d07cdcb403c640290f7009d",
+        "parentGuid": "plex://album/5d07c172403c640290846297",
+        "grandparentGuid": "plex://artist/5d07bc03403c6402904aa715",
+        "parentStudio": "Legacy",
+        "type": "track",
+        "title": "For the Love of God",
+        "grandparentKey": "/library/metadata/97082",
+        "parentKey": "/library/metadata/97083",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Steve Vai",
+        "parentTitle": "Passion and Warfare",
+        "summary": "",
+        "index": 7,
+        "parentIndex": 1,
+        "ratingCount": 213006,
+        "userRating": 10.0,
+        "viewCount": 7,
+        "skipCount": 1,
+        "lastViewedAt": 1789483483,
+        "lastRatedAt": 1776370184,
+        "parentYear": 1990,
+        "thumb": "/library/metadata/97083/thumb/1789547804",
+        "art": "/library/metadata/97082/art/1790838812",
+        "parentThumb": "/library/metadata/97083/thumb/1789547804",
+        "grandparentThumb": "/library/metadata/97082/thumb/1790838812",
+        "grandparentArt": "/library/metadata/97082/art/1790838812",
+        "duration": 363893,
+        "addedAt": 1773286230,
+        "updatedAt": 1790838814,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 160953,
+            "duration": 363893,
+            "bitrate": 1024,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 161296,
+                "key": "/library/parts/161296/1789053235/file.flac",
+                "duration": 363893,
+                "file": "/data/music/Steve Vai/Passion and Warfare/Steve Vai_Passion and Warfare_07_For the Love of God.flac",
+                "size": 47048716,
+                "container": "flac",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 385087,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 1024,
+                    "albumGain": "-9.00",
+                    "albumPeak": "0.999969",
+                    "albumRange": "7.717770",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 16,
+                    "gain": "-9.00",
+                    "loudness": "-9.36",
+                    "lra": "2.36",
+                    "peak": "0.962524",
+                    "samplingRate": 44100,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  },
+                  {
+                    "id": 385096,
+                    "key": "/library/streams/385096",
+                    "streamType": 4,
+                    "codec": "lrc",
+                    "format": "lrc",
+                    "minLines": "3",
+                    "provider": "com.plexapp.agents.lyricfind",
+                    "timed": "1",
+                    "displayTitle": "LRC",
+                    "extendedDisplayTitle": "LRC (External)"
+                  },
+                  {
+                    "id": 385097,
+                    "key": "/library/streams/385097",
+                    "streamType": 4,
+                    "codec": "lrc",
+                    "format": "lrc",
+                    "minLines": "3",
+                    "provider": "com.plexapp.agents.lyricfind",
+                    "timed": "1",
+                    "displayTitle": "LRC",
+                    "extendedDisplayTitle": "LRC (External)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "For the Love of God",
+            "type": "coverPoster",
+            "url": "/library/metadata/97082/thumb/1790838812"
+          },
+          {
+            "alt": "For the Love of God",
+            "type": "background",
+            "url": "/library/metadata/97082/art/1790838812"
+          }
+        ],
+        "Genre": [
+          {
+            "id": 75467,
+            "filter": "genre=75467",
+            "tag": "Pop/Rock"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://08e2b54e-870e-3f9b-832a-213869e29fd1"
+          }
+        ],
+        "Mood": [
+          {
+            "id": 75736,
+            "filter": "mood=75736",
+            "tag": "Energetic"
+          },
+          {
+            "id": 75641,
+            "filter": "mood=75641",
+            "tag": "Confident"
+          },
+          {
+            "id": 76042,
+            "filter": "mood=76042",
+            "tag": "Passionate"
+          },
+          {
+            "id": 75840,
+            "filter": "mood=75840",
+            "tag": "Dramatic"
+          },
+          {
+            "id": 251802,
+            "filter": "mood=251802",
+            "tag": "Urgent"
+          },
+          {
+            "id": 251995,
+            "filter": "mood=251995",
+            "tag": "Unsettling"
+          },
+          {
+            "id": 252043,
+            "filter": "mood=252043",
+            "tag": "Anguished/Distraught"
+          },
+          {
+            "id": 252014,
+            "filter": "mood=252014",
+            "tag": "Fiery"
+          },
+          {
+            "id": 75628,
+            "filter": "mood=75628",
+            "tag": "Rollicking"
+          },
+          {
+            "id": 252007,
+            "filter": "mood=252007",
+            "tag": "Sensual"
+          }
+        ]
+      },
+      {
+        "playQueueItemID": 250282,
+        "ratingKey": "172972",
+        "key": "/library/metadata/172972",
+        "parentRatingKey": "172970",
+        "grandparentRatingKey": "101863",
+        "guid": "plex://track/5d07d212403c64029057516f",
+        "parentGuid": "plex://album/5d07c1ea403c6402908886ae",
+        "grandparentGuid": "plex://artist/5d07bbfc403c6402904a5c69",
+        "parentStudio": "Epic",
+        "type": "track",
+        "title": "Just Like Lightnin'",
+        "grandparentKey": "/library/metadata/101863",
+        "parentKey": "/library/metadata/172970",
+        "librarySectionTitle": "Music",
+        "librarySectionID": 7,
+        "librarySectionKey": "/library/sections/7",
+        "grandparentTitle": "Joe Satriani",
+        "parentTitle": "Super Colossal",
+        "summary": "",
+        "index": 2,
+        "parentIndex": 1,
+        "ratingCount": 29803,
+        "userRating": 10.0,
+        "viewCount": 13,
+        "skipCount": 1,
+        "lastViewedAt": 1789754260,
+        "lastRatedAt": 1776460153,
+        "parentYear": 2006,
+        "thumb": "/library/metadata/172970/thumb/1786085701",
+        "art": "/library/metadata/101863/art/1790839537",
+        "parentThumb": "/library/metadata/172970/thumb/1786085701",
+        "grandparentThumb": "/library/metadata/101863/thumb/1790839537",
+        "grandparentArt": "/library/metadata/101863/art/1790839537",
+        "duration": 241909,
+        "addedAt": 1773298436,
+        "updatedAt": 1790839543,
+        "musicAnalysisVersion": "1",
+        "Media": [
+          {
+            "id": 166173,
+            "duration": 241909,
+            "bitrate": 3313,
+            "audioChannels": 2,
+            "audioCodec": "flac",
+            "container": "flac",
+            "hasVoiceActivity": false,
+            "Part": [
+              {
+                "id": 166516,
+                "key": "/library/parts/166516/1792830824/file.flac",
+                "duration": 241909,
+                "file": "/data/music/Joe Satriani/Super Colossal/Joe Satriani_Super Colossal_02_Just Like Lightnin'.flac",
+                "size": 100404243,
+                "container": "flac",
+                "hasThumbnail": "1",
+                "Stream": [
+                  {
+                    "id": 393919,
+                    "streamType": 2,
+                    "canNormalizeLoudness": false,
+                    "selected": true,
+                    "codec": "flac",
+                    "index": 0,
+                    "channels": 2,
+                    "bitrate": 3320,
+                    "albumGain": "-8.41",
+                    "albumPeak": "0.967644",
+                    "albumRange": "4.536821",
+                    "audioChannelLayout": "stereo",
+                    "bitDepth": 24,
+                    "gain": "-8.41",
+                    "loudness": "-10.81",
+                    "lra": "2.88",
+                    "peak": "0.902189",
+                    "samplingRate": 96000,
+                    "displayTitle": "FLAC (Stereo)",
+                    "extendedDisplayTitle": "FLAC (Stereo)"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Just Like Lightnin'",
+            "type": "coverPoster",
+            "url": "/library/metadata/101863/thumb/1790839537"
+          },
+          {
+            "alt": "Just Like Lightnin'",
+            "type": "background",
+            "url": "/library/metadata/101863/art/1790839537"
+          }
+        ],
+        "Genre": [
+          {
+            "id": 75467,
+            "filter": "genre=75467",
+            "tag": "Pop/Rock"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "mbid://d9d0b1a3-5b99-47c9-88f7-d33b35e36414"
+          }
+        ]
+      }
+    ]
+  }
+}
