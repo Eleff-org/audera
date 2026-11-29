@@ -18,13 +18,11 @@ from audera.dal import automations as automations_dal
 from audera.domains.automations import check_start, playing
 from audera.domains.automations.timeline import due, ends_at, gain
 from audera.domains.sources import attachable
+from audera.domains.sources.catalog import PLEXAMP
 from audera.errors import CommandError
 from audera.models.automation import Automation, Run
 
 logger = logging.getLogger(__name__)
-
-# The id of the PlexAmp stream, from `domains.sources.CATALOG`.
-PLEXAMP = 'PlexAmp'
 
 
 def _save(a: Automation, run: Run | None) -> Automation:
@@ -148,10 +146,8 @@ def start(
 ) -> None:
     """Starts the Manual automation `automation_id`, when the user taps Start.
 
-    Raises
-    ------
-    `ValueError`
-        With the notice for the user, when another automation plays.
+    Raises:
+        ValueError: With the notice for the user, when another automation plays.
     """
     all_ = automations_dal.get_all()
     a = next(a for a in all_ if a.id == automation_id)
@@ -171,10 +167,8 @@ def tick(now: datetime.datetime, snap: SnapserverClient, plexamp: PlexAmpClient,
     A run ends when its time is over, or when the user turned its automation off. A Schedule that
     comes due while another automation plays does not start, because there is one PlexAmp.
 
-    Raises
-    ------
-    `audera.errors.StorageError`
-        When Audera cannot read the automations.
+    Raises:
+        audera.errors.StorageError: When Audera cannot read the automations.
     """
     for a in automations_dal.get_all():
         if a.run is None:

@@ -663,7 +663,7 @@ def _build_automation_chip(page: 'Page', in_use: list[Player], a: Automation | N
     menu of the players first.
     """
     assert a is not None and a.run is not None
-    until = automations.clock(timeline.ends_at(a, a.run.started_at))
+    until = timeline.until(a)
     chip = (
         ui.button(color=None)
         .props('flat dense no-caps')

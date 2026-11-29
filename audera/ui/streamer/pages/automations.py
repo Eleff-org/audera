@@ -19,6 +19,7 @@ from audera.dal import plex as plex_dal
 from audera.dal import sources as sources_dal
 from audera.domains import automations, household
 from audera.domains.automations import run, timeline
+from audera.domains.sources.catalog import PLEXAMP
 from audera.errors import CommandError, StorageError
 from audera.models.automation import COLORS, DAYS, Automation, Color, Day
 from audera.models.plex import Playlist
@@ -86,7 +87,7 @@ def build(page: 'Page') -> None:
         with components.callout.info(NO_PASSCODE_MESSAGE):
             _callout_button('Set passcode', f'{SETTINGS_URL}&passcode=set').mark('set-passcode-link')
         return
-    if 'PlexAmp' not in sources_dal.get_enabled():
+    if PLEXAMP not in sources_dal.get_enabled():
         with components.callout.info(PLEXAMP_OFF_MESSAGE):
             _callout_button('Go to Sources', '/?tab=Sources').mark('go-to-sources')
         return
@@ -140,8 +141,7 @@ def _build_card(page: 'Page', a: Automation, players: dict[str, str]) -> None:
         with ui.row(wrap=False).classes('items-center justify-between w-full mt-[10px]'):
             ui.label(_when_label(a)).classes('text-sm')
             if a.run is not None:
-                until = automations.clock(timeline.ends_at(a, a.run.started_at))
-                ui.label(f'Plays until {until}').classes('rounded-full px-3 py-1 text-sm shrink-0').style(
+                ui.label(f'Plays until {timeline.until(a)}').classes('rounded-full px-3 py-1 text-sm shrink-0').style(
                     f'color: var(--auto-{a.color}); background: var(--auto-{a.color}-wash)'
                 ).mark(f'automation-until-{a.id}')
         names = ', '.join(players.get(player_id, 'Unknown player') for player_id in a.player_ids)

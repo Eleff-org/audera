@@ -98,6 +98,12 @@ def ends_at(a: Automation, started_at: datetime.datetime) -> datetime.datetime:
     return started_at + datetime.timedelta(minutes=a.play_min)
 
 
+def until(a: Automation) -> str:
+    """Returns when the run of `a` ends, as a 12-hour time such as "7:30 AM"."""
+    assert a.run is not None
+    return clock(ends_at(a, a.run.started_at))
+
+
 def gain(a: Automation, started_at: datetime.datetime, now: datetime.datetime) -> float:
     """Returns the part of the automation's volume that PlexAmp plays at `now`, from 0 to 1.
 

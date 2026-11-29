@@ -23,6 +23,9 @@ from typing import Iterable, Literal
 # The token every `uri` carries in place of the source id.
 _ID_PLACEHOLDER = '{id}'
 
+# The id of the PlexAmp source and stream, which automations play on.
+PLEXAMP = 'PlexAmp'
+
 
 @dataclass(frozen=True)
 class SourceDefinition:
@@ -99,7 +102,7 @@ CATALOG: tuple[SourceDefinition, ...] = (
         description='Cast from any Spotify app on the network',
     ),
     SourceDefinition(
-        id='PlexAmp',
+        id=PLEXAMP,
         label='PlexAmp',
         # `mode=create` makes Snapserver own the fifo that `asound.conf` writes into.
         uri='pipe:///tmp/snapfifo?name={id}&sampleformat=48000:16:2&mode=create',
