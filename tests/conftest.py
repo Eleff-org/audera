@@ -43,6 +43,7 @@ def _wait_for_client(host: str, port: int, timeout: float = 90) -> None:
 @pytest.fixture
 def audera_home(tmp_path, monkeypatch):
     for module, subdir in [
+        ('audera.dal.automations', 'automations'),
         ('audera.dal.balance', 'balance'),
         ('audera.dal.dsp', 'dsp'),
         ('audera.dal.plex', 'plex'),
