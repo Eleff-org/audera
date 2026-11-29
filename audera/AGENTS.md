@@ -4,7 +4,7 @@ Backend conventions for the `audera` Python package. Commands, the architecture-
 
 ## Clients
 
-Each client (`clients/snapserver.py`, `camilladsp.py`, `plexamp.py`) is a synchronous class constructed with `(host, port)`. Snapserver and CamillaDSP funnel every request through a private `_call` that opens a fresh connection per call and translates transport failures to `Unreachable` and service rejections to `ServiceError`. PlexAmp is the exception: plain `httpx`, no typed translation. Protocol, port, and method list live in each class docstring.
+Each client (`clients/snapserver.py`, `camilladsp.py`, `plexamp.py`) is a synchronous class constructed with `(host, port)`. Snapserver and CamillaDSP funnel every request through a private `_call` that opens a fresh connection per call and translates transport failures to `Unreachable` and service rejections to `ServiceError`. PlexAmp is the exception: plain `httpx`, no typed translation. `clients/plex.py` calls plex.tv and the Plex Media Server the same way; its `PlexClient` takes the Plex account token, not a host. Protocol, port, and method list live in each class docstring.
 
 ## Services
 
@@ -12,7 +12,7 @@ Host-level side effects live in `audera/services/`, never inline in the UI or CL
 
 ## Configuration writes
 
-Every configuration write (the DALs, `/etc/snapserver.conf`, the PlexAmp claim drop-in, the access point's dnsmasq conf) goes through `audera/io.py`'s `write_text`, which writes a sibling temp and `os.replace`s it so a reader sees the whole old or whole new file. Pass `mode=` for files carrying secrets (the claim drop-in is `0o600`).
+Every configuration write (the DALs, `/etc/snapserver.conf`, the PlexAmp claim drop-in, the access point's dnsmasq conf) goes through `audera/io.py`'s `write_text`, which writes a sibling temp and `os.replace`s it so a reader sees the whole old or whole new file. Pass `mode=` for files carrying secrets (the claim drop-in and `plex.json`, the Plex account token, are `0o600`).
 
 ## Audio sources
 

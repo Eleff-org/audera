@@ -19,6 +19,7 @@ from audera.cli import conf
 from audera.clients import CamillaDSPClient, SnapserverClient
 from audera.dal import balance as balance_dal
 from audera.dal import dsp as dsp_dal
+from audera.dal import plex as plex_dal
 from audera.dal import presets as presets_dal
 from audera.dal import settings as settings_dal
 from audera.dal import sources as sources_dal
@@ -910,6 +911,27 @@ async def test_claim_flow_releases_in_flight_when_a_rebuild_deletes_the_panel(
 
     await _settled(lambda: page._claim_in_flight is False)
     assert page._claim_in_flight is False
+
+
+async def test_claim_flow_keeps_the_plex_token(audera_home, mock_snapserver_empty, mock_stream_status, monkeypatch, user: User):
+    """The Automations page lists playlists with the account token that the claim flow gets."""
+    _seed_sources('AirPlay', 'PlexAmp')
+    claimed: list[str] = []
+    monkeypatch.setattr(streamer_plex, '_plexamp_state', lambda: 'unclaimed')
+    monkeypatch.setattr(streamer_plex, '_create_plex_pin', lambda: (123, 'CODE'))
+    monkeypatch.setattr(streamer_plex, '_poll_plex_pin', lambda pin_id: 'account-token')
+    monkeypatch.setattr(streamer_plex, '_get_claim_token', lambda auth_token: 'claim-token')
+    monkeypatch.setattr(streamer_plex, '_restart_plexamp_with_claim', claimed.append)
+    monkeypatch.setattr(user.navigate, 'to', lambda *args, **kwargs: None)
+
+    Page().load()
+    await user.open('/')
+    user.find('Sources').click()
+    user.find(marker='plex-connect').click()
+    await _settled(lambda: bool(claimed), timeout=5)
+    assert claimed == ['claim-token']
+    assert plex_dal.get_token() == 'account-token'
+    assert oct(os.stat(os.path.join(plex_dal.PATH, plex_dal.FILE_NAME)).st_mode & 0o777) == '0o600'
 
 
 async def test_sources_tab_claimed_plexamp_without_a_claim_conf_shows_its_stream_status(

@@ -12,6 +12,7 @@ from nicegui import ui
 import audera
 from audera import io
 from audera.clients import plex
+from audera.dal import plex as plex_dal
 from audera.dal import sources as sources_dal
 from audera.services import system
 
@@ -260,6 +261,8 @@ def _build_claim_flow(page: 'Page') -> None:
             status_label.set_text('Authorized. Claiming PlexAmp…')
 
             try:
+                # The Automations page lists playlists with the same account token.
+                await asyncio.to_thread(plex_dal.save_token, auth_token)
                 claim_token = await asyncio.to_thread(_get_claim_token, auth_token)
                 await asyncio.to_thread(_restart_plexamp_with_claim, claim_token)
             except Exception as exc:

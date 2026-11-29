@@ -45,6 +45,7 @@ def audera_home(tmp_path, monkeypatch):
     for module, subdir in [
         ('audera.dal.balance', 'balance'),
         ('audera.dal.dsp', 'dsp'),
+        ('audera.dal.plex', 'plex'),
         ('audera.dal.presets', 'dsp/presets'),
         ('audera.dal.settings', 'settings'),
         ('audera.dal.sources', 'sources'),
