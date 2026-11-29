@@ -22,7 +22,7 @@ from audera.models.automation import COLORS, DAYS, Automation, Color, Day
 from audera.models.plex import Playlist
 from audera.ui import components
 from audera.ui.streamer import broker, commands
-from audera.ui.streamer.pages._shared import clock, close_dialog, notify_failure
+from audera.ui.streamer.pages._shared import close_dialog, notify_failure
 
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
@@ -59,7 +59,7 @@ def days_label(days: list[Day]) -> str:
 def _when_label(a: Automation) -> str:
     if a.starter == 'manual' or a.start is None:
         return f'Manual · {a.play_min} min'
-    return f'{days_label(a.days)} · {clock(a.start)} · {a.play_min} min'
+    return f'{days_label(a.days)} · {automations.clock(a.start)} · {a.play_min} min'
 
 
 async def render(page: 'Page') -> None:

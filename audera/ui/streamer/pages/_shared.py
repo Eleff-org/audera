@@ -1,6 +1,5 @@
 """Helpers that more than one tab or page of the streamer app uses."""
 
-import datetime
 from typing import TYPE_CHECKING
 
 from nicegui import ui
@@ -41,27 +40,6 @@ def enabled_ids() -> list[str]:
     """
     stored = set(sources_dal.get_enabled())
     return [source.id for source in CATALOG if source.id in stored]
-
-
-def attachable(source_id: str, status: dict[str, str]) -> bool:
-    """Returns whether a player's group may be pointed at `source_id`.
-
-    A source is attachable when Snapserver names it and its status word is not `'disabled'`.
-    `'playing'` and `'idle'` are both attachable. Absence and Snapserver's own `'disabled'` both
-    mean its backend is not feeding the stream, and an assignment made there produces silence with
-    no error.
-
-    Fails open: a word this build does not know stays attachable, since refusing a live source
-    reads as a broken control.
-
-    Parameters
-    ----------
-    source_id: `str`
-        The source id being offered as a destination.
-    status: `dict[str, str]`
-        Snapserver's status word per stream id, from `_stream_status`.
-    """
-    return status.get(source_id, '') not in ('', 'disabled')
 
 
 def label(source_id: str) -> str:
@@ -142,8 +120,3 @@ def apply_volume(settings: Settings, camilla, client_id: str, percent: int) -> N
     volume_dal.set(client_id, percent)
     muted = percent <= 0
     _snapserver(settings).set_client_volume(client_id, 0 if muted else 100, muted=muted)
-
-
-def clock(t: datetime.time | datetime.datetime) -> str:
-    """Returns `t` as a 12-hour time with AM or PM, such as "6:45 AM"."""
-    return f'{t.hour % 12 or 12}:{t.minute:02d} {"AM" if t.hour < 12 else "PM"}'

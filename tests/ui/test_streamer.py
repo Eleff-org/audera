@@ -2882,15 +2882,6 @@ async def test_settings_tab_sets_the_household_passcode(audera_home, mock_snapse
     await user.should_see('Change')
 
 
-def test_clock_shows_am_and_pm():
-    assert [_shared.clock(datetime.time(h, m)) for h, m in [(0, 5), (6, 45), (12, 0), (18, 30)]] == [
-        '12:05 AM',
-        '6:45 AM',
-        '12:00 PM',
-        '6:30 PM',
-    ]
-
-
 async def test_settings_tab_passcode_fields_open_the_number_keypad(audera_home, mock_snapserver_empty, user: User):
     Page().load()
     await user.open('/')

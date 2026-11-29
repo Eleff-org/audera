@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Callable, NamedTuple
 
 from nicegui import ui
 
+from audera.domains.sources import attachable
 from audera.errors import CommandError
 from audera.models.player import Player
 from audera.ui import features
@@ -11,7 +12,6 @@ from audera.ui.streamer import broker, commands
 from audera.ui.streamer.pages._clients import _camilladsp, _snapserver
 from audera.ui.streamer.pages._shared import (
     apply_volume,
-    attachable,
     close_dialog,
     enabled_ids,
     label,

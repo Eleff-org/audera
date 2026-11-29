@@ -10,7 +10,7 @@ from nicegui import ui
 from audera.dal import automations as automations_dal
 from audera.dal import sources as sources_dal
 from audera.domains import automations, household
-from audera.domains.sources import CATALOG, SourceDefinition, default_source, toggle
+from audera.domains.sources import CATALOG, SourceDefinition, attachable, default_source, toggle
 from audera.errors import CommandError, StorageError
 from audera.models.player import Player
 from audera.models.settings import Settings
@@ -18,15 +18,7 @@ from audera.ui import components
 from audera.ui.streamer import broker, commands
 from audera.ui.streamer.pages import _plex
 from audera.ui.streamer.pages._clients import _snapserver
-from audera.ui.streamer.pages._shared import (
-    attachable,
-    close_dialog,
-    enabled_ids,
-    label,
-    notify_failure,
-    status_dot,
-    stream_state,
-)
+from audera.ui.streamer.pages._shared import close_dialog, enabled_ids, label, notify_failure, status_dot, stream_state
 from audera.ui.streamer.pages.automations import READ_FAILED
 
 if TYPE_CHECKING:

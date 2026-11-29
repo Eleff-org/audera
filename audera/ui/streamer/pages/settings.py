@@ -15,13 +15,7 @@ from audera.models.balance import ReferenceBalance
 from audera.ui import components, features
 from audera.ui.streamer import broker, commands
 from audera.ui.streamer.pages._clients import _camilladsp
-from audera.ui.streamer.pages._shared import (
-    apply_volume,
-    clock,
-    close_dialog,
-    notify_failure,
-    status_dot,
-)
+from audera.ui.streamer.pages._shared import apply_volume, close_dialog, notify_failure, status_dot
 
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
@@ -98,7 +92,7 @@ def _automations_status() -> tuple[str, str | None]:
     found = automations.next_start(all_, datetime.datetime.now())
     if found is not None:
         a, at = found
-        return f'{a.name} plays next, {at:%a} at {clock(at)}', 'gray'
+        return f'{a.name} plays next, {at:%a} at {automations.clock(at)}', 'gray'
     if automations.any_enabled(all_):
         return 'No Schedule is on', None
     return 'No automation is on', None
