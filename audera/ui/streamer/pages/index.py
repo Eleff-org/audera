@@ -143,14 +143,14 @@ def adopt_running_sources(page: 'Page') -> None:
 
 
 def build_sources_tab(page: 'Page') -> None:
-    """Renders the Sources tab: one card per catalogued audio source, with a live status chip and
-    an enable/disable toggle.
+    """Renders the Sources tab: one card per catalogued audio source, with a live status and an
+    enable/disable toggle.
 
     Called by `Page._build_sources_tab`, the `@ui.refreshable` method that owns the refresh
     target (so refreshes are keyed per `Page` instance).
 
     Not polled: `render()`'s 10 s timer refreshes the Players tab only, since polling here would
-    cancel the claim flow's own timers every tick. The chips are refreshed at load, after each
+    cancel the claim flow's own timers every tick. The statuses are refreshed at load, after each
     toggle, and at claim completion.
     """
     enabled = _enabled_ids()
@@ -212,7 +212,7 @@ def _await_snapserver(page: 'Page') -> None:
     A non-empty status is the readiness signal, which is sound because of `CATALOG`'s rule 2: the
     conf this restart just loaded always names at least one stream, so `{}` means unreachable.
 
-    Returns rather than raises on timeout, since `not running` is then the correct chip.
+    Returns rather than raises on timeout, since `not running` is then the correct status.
 
     Parameters
     ----------
@@ -267,7 +267,7 @@ def _label(source_id: str) -> str:
 
 
 def _setup_state(source: SourceDefinition) -> str | None:
-    """Returns `source`'s pending-setup chip label, or `None` when nothing is pending.
+    """Returns `source`'s pending-setup status label, or `None` when nothing is pending.
 
     The only seam through which the render path queries a setup flow. Reached only for enabled
     sources, so a device whose only enabled source is AirPlay makes no systemd calls to render this
@@ -459,7 +459,7 @@ async def _enable_source(page: 'Page', source: SourceDefinition) -> None:
 
     await asyncio.to_thread(_await_snapserver, page)
     # Readiness used a direct Snapserver call; the Sources tab reads stream_status from the
-    # broker cache. Reseed so the success refresh does not paint pre-restart chips.
+    # broker cache. Reseed so the success refresh does not paint pre-restart statuses.
     await broker.reseed()
 
     ui.notify(f'{source.label} enabled', type='positive', position='top-right')
@@ -795,9 +795,6 @@ def _stream_tint(source_id: str, status: dict[str, str]) -> str:
     which only the by-player layout can render. The tint makes liveness readable down a stack of
     cards without a second word on every row.
 
-    `test_players_tab_chip_tint_tracks_the_status` holds the hues in agreement with
-    `_stream_state`'s.
-
     Parameters
     ----------
     source_id: `str`
@@ -805,14 +802,9 @@ def _stream_tint(source_id: str, status: dict[str, str]) -> str:
     status: `dict[str, str]`
         Snapserver's status word per stream id, from `_stream_status`.
     """
-    if not source_id:
-        # Nothing is running at unassigned, and red would report a fault where there is none.
-        return 'text-gray-500 bg-gray-500/10'
-    if source_id not in status:
-        return 'text-red-500 bg-red-500/10'
-    if status[source_id] == 'playing':
-        return 'text-green-500 bg-green-500/10'
-    return 'text-gray-500 bg-gray-500/10'
+    # Unassigned is gray, since red would report a fault where there is none.
+    hue = _stream_state(source_id, status)[1] or 'gray'
+    return f'text-{hue}-500 bg-{hue}-500/10'
 
 
 def _stream_summary(source_id: str, status: dict[str, str]) -> str:
@@ -1134,7 +1126,7 @@ def _build_stream_chip(page: 'Page', client: Player, assignment: _Assignment, st
         tip.set_text(_stream_summary(source_id, status))
 
     with ui.row(wrap=False).classes('items-center gap-4 w-full'):
-        (ui.label('Stream').classes('text-xs text-gray-500 shrink-0 whitespace-nowrap').mark(f'player-stream-label-{client.id}'))
+        ui.label('Stream').classes('text-xs text-gray-500 shrink-0 whitespace-nowrap').mark(f'player-stream-label-{client.id}')
         # A `ui.button` rather than a bare `div`, so the refusal below can use `set_enabled(False)`
         # rather than a hand-rolled pointer-events class. `color=None` because the default
         # `'primary'` renders as Quasar's `text-primary`, which sits on the same element as the

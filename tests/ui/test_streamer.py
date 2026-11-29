@@ -1933,8 +1933,8 @@ async def test_players_tab_by_stream_header_shows_snapservers_own_status_word(
     mock_stream_status.update(seeded)
     Page().load()
     await user.open('/')
-    # The last two rungs of the Sources chip ladder. 'disabled' and 'setup required' are not
-    # rendered here, since this tab cannot act on them.
+    # The header shows Snapserver's own word, 'disabled' included. 'setup required' shows only on
+    # the Sources tab.
     assert _status(_only(user, ui.element, 'stream-status-Spotify')) == expected
 
 
