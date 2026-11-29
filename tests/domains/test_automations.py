@@ -110,7 +110,7 @@ def test_next_color_takes_the_first_free_color():
 def test_turn_off_all(audera_home):
     automations_dal.save(_automation('a'))
     automations_dal.save(_automation('b', enabled=False))
-    assert automations.any_enabled()
+    assert automations.any_enabled(automations_dal.get_all())
     automations.turn_off_all()
-    assert not automations.any_enabled()
+    assert not automations.any_enabled(automations_dal.get_all())
     assert [a.id for a in automations_dal.get_all()] == ['a', 'b']

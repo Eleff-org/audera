@@ -444,7 +444,7 @@ async def _unlock_plexamp_off(page: 'Page') -> bool:
     Returns `False` when the user cancels. Asks for no passcode when no automation is on, or when
     no passcode is set. `_disable_source_write` turns off the automations with PlexAmp.
     """
-    if not await asyncio.to_thread(automations.any_enabled):
+    if not automations.any_enabled(await asyncio.to_thread(automations_dal.get_all)):
         return True
     if not await asyncio.to_thread(household.has_passcode):
         return True
@@ -1606,7 +1606,7 @@ def _automations_status() -> tuple[str, str | None]:
     if found is not None:
         a, at = found
         return f'{a.name} plays next, {at:%a} at {clock(at)}', 'gray'
-    if any(a.enabled for a in all_):
+    if automations.any_enabled(all_):
         return 'No Schedule is on', None
     return 'No automation is on', None
 

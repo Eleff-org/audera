@@ -15,9 +15,9 @@ def next_color(automations: list[Automation]) -> Color:
     return next((color for color in COLORS if color not in used), COLORS[len(automations) % len(COLORS)])
 
 
-def any_enabled() -> bool:
+def any_enabled(automations: list[Automation]) -> bool:
     """Returns `True` when at least one automation is on."""
-    return any(a.enabled for a in automations_dal.get_all())
+    return any(a.enabled for a in automations)
 
 
 def turn_off_all() -> None:
