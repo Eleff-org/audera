@@ -13,6 +13,7 @@ from nicegui import core, ui
 from nicegui.client import Client
 from nicegui.testing import User
 
+import audera.ui.streamer as streamer
 import audera.ui.streamer.pages._plex as streamer_plex
 from audera.cli import conf
 from audera.clients import CamillaDSPClient, SnapserverClient
@@ -22,6 +23,7 @@ from audera.dal import presets as presets_dal
 from audera.dal import settings as settings_dal
 from audera.dal import sources as sources_dal
 from audera.dal import volume as volume_dal
+from audera.domains import household
 from audera.domains.sources import CATALOG, SourceDefinition, default_source
 from audera.errors import ServiceError, Unreachable
 from audera.models.balance import ReferenceBalance
@@ -2822,3 +2824,89 @@ async def test_dsp_band_editor_dialog_add_band_opens_modal(
     await user.open('/player/abc123/dsp')
     user.find(content='+ Add band').click()
     await user.should_see('Edit band')  # the new band's editor auto-opens as a modal
+
+
+async def _set_passcode(user: User, digits: str, confirm: str | None = None, current: str | None = None) -> None:
+    """Opens the passcode dialog on the Settings tab, fills it and clicks Save."""
+    user.find(marker='set-passcode').click()
+    if current is not None:
+        user.find(marker='current-passcode').type(current)
+    user.find(marker='new-passcode').type(digits)
+    user.find(marker='confirm-passcode').type(digits if confirm is None else confirm)
+    user.find(marker='save-passcode').click()
+
+
+def _passcode_status(user: User) -> list[str]:
+    return [label.text for label in _elements(user, kind=ui.label, marker='passcode-status')]
+
+
+async def test_settings_tab_sets_the_household_passcode(audera_home, mock_snapserver_empty, user: User):
+    Page().load()
+    await user.open('/')
+    user.find('Settings').click()
+    assert user.find(kind=ui.button, marker='set-passcode').elements.pop().text == 'Set'
+    await _set_passcode(user, '2580')
+    await _settled(household.has_passcode)
+    assert household.check_passcode('2580')
+    await user.should_see('Passcode set')
+    await user.should_see('Change')
+
+
+async def test_settings_tab_passcode_fields_open_the_number_keypad(audera_home, mock_snapserver_empty, user: User):
+    Page().load()
+    await user.open('/')
+    user.find('Settings').click()
+    user.find(marker='set-passcode').click()
+    field = user.find(marker='new-passcode').elements.pop()
+    assert field.props['inputmode'] == 'numeric'
+    assert field.props['type'] == 'password'
+
+
+@pytest.mark.parametrize(
+    ('digits', 'confirm', 'error'),
+    [
+        pytest.param('123', '123', 'Enter 4 to 8 digits.', id='too-short'),
+        pytest.param('2580', '2581', 'The passcodes do not match.', id='mismatch'),
+    ],
+)
+async def test_settings_tab_rejects_a_bad_new_passcode(audera_home, mock_snapserver_empty, user: User, digits, confirm, error):
+    Page().load()
+    await user.open('/')
+    user.find('Settings').click()
+    await _set_passcode(user, digits, confirm)
+    await _settled(lambda: any(e.props.get('error-message') == error for e in _elements(user, kind=ui.input)))
+    assert any(e.props.get('error-message') == error for e in _elements(user, kind=ui.input))
+    assert not household.has_passcode()
+
+
+async def test_settings_tab_changes_the_passcode_only_after_the_current_one(audera_home, mock_snapserver_empty, user: User):
+    Page().load()
+    household.set_passcode('2580')
+    await user.open('/')
+    user.find('Settings').click()
+    await user.should_see('Passcode set')
+
+    await _set_passcode(user, '1111', current='0000')
+    wrong = user.find(marker='current-passcode').elements.pop()
+    await _settled(lambda: wrong.props.get('error-message') == components.passcode.WRONG_PASSCODE)
+    assert wrong.props.get('error-message') == 'The passcode is not correct.'
+    assert household.check_passcode('2580')
+
+    user.find(marker='current-passcode').clear().type('2580')
+    user.find(marker='save-passcode').click()
+    await _settled(lambda: household.check_passcode('1111'))
+    assert household.check_passcode('1111')
+
+
+async def test_a_new_passcode_shows_on_every_connected_page(audera_home, mock_snapserver_empty, monkeypatch, create_user):
+    """Each browser sees "Passcode set" after another browser saves the passcode (ADR 005 §10)."""
+    monkeypatch.setattr(streamer, '_loop', asyncio.get_running_loop())
+    monkeypatch.setattr(settings_dal, '_observers', [streamer._on_settings_changed])
+    Page().load()
+    first, second = create_user(), create_user()
+    await first.open('/')
+    await second.open('/')
+    second.find('Settings').click()
+    first.find('Settings').click()
+    await _set_passcode(first, '2580')
+    await second.should_see('Passcode set')

@@ -11,6 +11,7 @@ from audera.dal import balance as balance_dal
 from audera.dal import settings as settings_dal
 from audera.dal import sources as sources_dal
 from audera.dal import volume as volume_dal
+from audera.domains import household
 from audera.domains.sources import CATALOG, SourceDefinition, default_source, toggle
 from audera.errors import CommandError
 from audera.models.balance import ReferenceBalance
@@ -1529,6 +1530,8 @@ def build_settings_tab(page: 'Page') -> None:
             restore = ui.button('Restore', on_click=lambda: _on_restore_reference_balance(page)).mark('restore-reference')
             restore.set_enabled(balance_dal.exists())
 
+    _build_passcode_section(page)
+
     ui.label('Features').classes('text-lg font-medium mb-2')
     for feature in features.FEATURES:
         ui.label(feature.label).classes('text-sm text-gray-500')
@@ -1537,6 +1540,59 @@ def build_settings_tab(page: 'Page') -> None:
             value=features.selected(page.settings, feature.key),
             on_change=lambda e, key=feature.key: _on_feature_change(page, key, e.value),
         ).classes('mb-4')
+
+
+def _build_passcode_section(page: 'Page') -> None:
+    """Renders the household passcode section: "Passcode set" on the left, Set or Change on the right."""
+    ui.label('Household passcode').classes('text-lg font-medium mb-2')
+    ui.label('Audera asks for it before anyone changes an automation.').classes('text-sm text-gray-500 mb-2')
+    is_set = household.has_passcode()
+    with ui.row().classes('mb-4 w-full items-center justify-between h-9'):
+        with ui.row().classes('gap-1 items-center').mark('passcode-status'):
+            if is_set:
+                _status_dot('Passcode set', 'green')
+                ui.label('Passcode set').classes('text-sm text-gray-500')
+        ui.button('Change' if is_set else 'Set', on_click=lambda: _open_passcode_dialog(page, is_set)).mark('set-passcode')
+
+
+def _open_passcode_dialog(page: 'Page', is_set: bool) -> None:
+    """Opens the dialog that sets the household passcode, or changes it after the current passcode."""
+    page._dialog_open = True
+    with ui.dialog() as dialog, ui.card().classes('w-96'):
+        ui.label('Household passcode').classes('font-medium text-lg')
+        ui.label('4 to 8 digits.').classes('text-sm text-gray-500')
+        current = components.passcode.field('Current passcode').mark('current-passcode') if is_set else None
+        new = components.passcode.field('New passcode').mark('new-passcode')
+        confirm = components.passcode.field('Confirm new passcode').mark('confirm-passcode')
+
+        async def _on_save() -> None:
+            for element in (current, new, confirm):
+                if element is not None:
+                    element.props(remove='error error-message')
+            if current is not None and not await asyncio.to_thread(household.check_passcode, current.value):
+                current.props(f'error error-message="{components.passcode.WRONG_PASSCODE}"')
+                return
+            if new.value != confirm.value:
+                confirm.props('error error-message="The passcodes do not match."')
+                return
+            try:
+                await commands.get().submit(household.set_passcode, new.value)
+            except ValueError:
+                new.props('error error-message="Enter 4 to 8 digits."')
+                return
+            except CommandError as exc:
+                _notify_failure('Could not save the household passcode', exc)
+                return
+            ui.notify('Saved the household passcode.', type='positive', position='top-right')
+            dialog.close()
+            page._build_settings_tab.refresh()
+
+        with ui.row().classes('justify-end w-full mt-4'):
+            ui.button('Cancel', on_click=dialog.close).props('flat dense')
+            ui.button('Save', on_click=_on_save).props('dense').mark('save-passcode')
+
+    dialog.on('hide', lambda: _close_dialog(page))
+    dialog.open()
 
 
 async def _on_feature_change(page: 'Page', key: str, value: str) -> None:
