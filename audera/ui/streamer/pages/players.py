@@ -504,7 +504,7 @@ def _build_stream_chip(page: 'Page', client: Player, assignment: _Assignment, st
         tint = moved
         tip.set_text(_stream_summary(source_id, status))
 
-    with ui.row(wrap=False).classes('items-center gap-4 w-full') as row:
+    with ui.row().classes('items-center gap-x-4 gap-y-2 w-full') as row:
         ui.label('Stream').classes('text-xs text-gray-500 shrink-0 whitespace-nowrap').mark(f'player-stream-label-{client.id}')
         # A `ui.button` rather than a bare `div`, so the refusal below can use `set_enabled(False)`
         # rather than a hand-rolled pointer-events class. `color=None` because the default
@@ -672,7 +672,7 @@ def _build_automation_chip(page: 'Page', in_use: list[Player], a: Automation | N
     )
     with chip, ui.row(wrap=False).classes('items-center gap-1'):
         ui.icon('lock').classes('text-base')
-        ui.label(f'{a.name} until {until}')
+        ui.label(f'{a.name} until {until}').classes('whitespace-nowrap')
     if len(in_use) == 1:
         chip.on_click(lambda: _on_release(page, in_use[0], a, until))
         return chip
