@@ -18,6 +18,7 @@ When `pages.py` outgrows a few hundred lines, split it into a `pages/` package: 
 - Page and callback methods are `async`; wrap blocking I/O in `asyncio.to_thread`.
 - Poll with `ui.timer(interval, callback)`.
 - Notify with `ui.notify(msg, position='top-right', type='positive'|'negative'|'warning')`.
+- Show a status with `index._status_dot`: green for playing, gray for idle and red for not running, with the word as the tooltip and the `aria-label`. Show no dot for a disabled item, and keep text for a state that asks the user to act.
 
 ## Brand
 
