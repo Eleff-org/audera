@@ -10,7 +10,7 @@ because the ordering is under test.
 
 Every assertion about what is running reads the host through this package's probes rather than through
 `index`. `stream_status()` asks Snapserver over its own client, and the enabled set is read back from
-`index._enabled_ids()` only where the record is the claim being made.
+`_shared.enabled_ids()` only where the record is the claim being made.
 
 The last tests cover the stop budget every provisioned unit carries and the start rate limit
 `toggle.apply` clears its counters against. Both sit beside the choreography rather than beside the
@@ -32,7 +32,7 @@ import pytest
 from audera.cli import conf
 from audera.domains.sources import CATALOG
 from audera.services import system
-from audera.ui.streamer.pages import index
+from audera.ui.streamer.pages import _shared, index
 from tests.systemd.inside.conftest import (
     WRITTEN_UNITS,
     assign_group,
@@ -307,7 +307,7 @@ async def test_disabling_a_source_leaves_no_process_from_its_units(page, notific
     naming it.
     """
     await index._enable_source(page, SPOTIFY)
-    if source.id not in index._enabled_ids():
+    if source.id not in _shared.enabled_ids():
         await index._enable_source(page, source)
 
     before: dict[int, str] = {}
@@ -402,7 +402,7 @@ async def test_the_last_enabled_source_is_refused_without_touching_the_host(page
     rewrite of `/etc/`, and `nqptp`'s `MainPID` alongside Snapserver's because the units are the step
     that would run before the render raised.
     """
-    assert index._enabled_ids() == [AIRPLAY.id]
+    assert _shared.enabled_ids() == [AIRPLAY.id]
     mtime = Path(conf.SNAPSERVER_CONF).stat().st_mtime_ns
     snapserver_pid = unit_state('snapserver')['MainPID']
     nqptp_pid = unit_state('nqptp')['MainPID']
@@ -415,7 +415,7 @@ async def test_the_last_enabled_source_is_refused_without_touching_the_host(page
     assert Path(conf.SNAPSERVER_CONF).stat().st_mtime_ns == mtime
     assert unit_state('snapserver')['MainPID'] == snapserver_pid
     assert unit_state('nqptp')['MainPID'] == nqptp_pid
-    assert index._enabled_ids() == [AIRPLAY.id]
+    assert _shared.enabled_ids() == [AIRPLAY.id]
 
 
 async def test_a_second_toggle_waits_for_the_first(page, notifications):

@@ -42,7 +42,7 @@ from audera.models.settings import Settings
 from audera.services import system
 from audera.ui import components, features
 from audera.ui.streamer import broker, commands
-from audera.ui.streamer.pages import Page, current, index
+from audera.ui.streamer.pages import Page, _shared, current, index
 from audera.ui.streamer.pages import dsp as dsp_page
 from audera.ui.streamer.pages.dsp import _band_summary
 
@@ -1567,7 +1567,7 @@ async def test_players_tab_chip_tint_tracks_the_status(
     chip = _stream_chip(user, 'abc123')
     assert f'text-{hue}-500' in chip._classes
     assert f'bg-{hue}-500/10' in chip._classes
-    assert index._stream_state('Spotify', mock_stream_status)[1] == hue
+    assert _shared.stream_state('Spotify', mock_stream_status)[1] == hue
     # No Quasar colour on the same element. `ui.button`'s default `'primary'` renders as
     # `text-primary` at equal specificity, wins on stylesheet order, and leaves the chip
     # grey-navy on a coloured ground.
@@ -1834,7 +1834,7 @@ async def test_players_tab_by_stream_headers_follow_catalog_order(
     await user.open('/')
     # `_enabled_ids` returns catalog order rather than toggle order, and the sections inherit it
     # through the dict `_sections` seeds from it.
-    assert _headers(user) == [f'stream-header-{id}' for id in index._enabled_ids()]
+    assert _headers(user) == [f'stream-header-{id}' for id in _shared.enabled_ids()]
 
 
 async def test_players_tab_by_stream_shows_empty_streams(
@@ -2883,7 +2883,7 @@ async def test_settings_tab_sets_the_household_passcode(audera_home, mock_snapse
 
 
 def test_clock_shows_am_and_pm():
-    assert [index.clock(datetime.time(h, m)) for h, m in [(0, 5), (6, 45), (12, 0), (18, 30)]] == [
+    assert [_shared.clock(datetime.time(h, m)) for h, m in [(0, 5), (6, 45), (12, 0), (18, 30)]] == [
         '12:05 AM',
         '6:45 AM',
         '12:00 PM',

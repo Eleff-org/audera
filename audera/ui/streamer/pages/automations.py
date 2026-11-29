@@ -22,7 +22,7 @@ from audera.models.automation import COLORS, DAYS, Automation, Color, Day
 from audera.models.plex import Playlist
 from audera.ui import components
 from audera.ui.streamer import broker, commands
-from audera.ui.streamer.pages.index import _close_dialog, _notify_failure, clock
+from audera.ui.streamer.pages._shared import clock, close_dialog, notify_failure
 
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
@@ -97,7 +97,7 @@ def build(page: 'Page') -> None:
     try:
         all_ = automations_dal.get_all()
     except CommandError as exc:
-        _notify_failure('Could not read the automations', exc)
+        notify_failure('Could not read the automations', exc)
         return
     if not all_:
         components.callout.info(EMPTY_MESSAGE)
@@ -150,7 +150,7 @@ async def _unlock(page: 'Page', title: str) -> bool:
     try:
         return await components.passcode.ask(title)
     finally:
-        _close_dialog(page)
+        close_dialog(page)
 
 
 async def _save(page: 'Page', a: Automation) -> bool:
@@ -166,7 +166,7 @@ async def _save(page: 'Page', a: Automation) -> bool:
         ui.notify(str(exc), type='negative', position='top-right')
         return False
     except CommandError as exc:
-        _notify_failure('Could not save the automation', exc)
+        notify_failure('Could not save the automation', exc)
         return False
     return True
 
@@ -264,14 +264,14 @@ def _open_editor(page: 'Page', a: Automation | None) -> None:
             try:
                 await commands.get().submit(automations_dal.delete, a.id)
             except CommandError as exc:
-                _notify_failure('Could not delete the automation', exc)
+                notify_failure('Could not delete the automation', exc)
                 return
             _close_editor()
 
         def _close_editor() -> None:
             # The refresh deletes the dialog before its 'hide' event arrives, so clear the hold here.
             dialog.close()
-            _close_dialog(page)
+            close_dialog(page)
             page._build_automations_page.refresh()
 
         with actions:
@@ -281,7 +281,7 @@ def _open_editor(page: 'Page', a: Automation | None) -> None:
             ui.button('Cancel', on_click=dialog.close).props('flat dense')
             ui.button('Save', on_click=_on_save).props('dense').mark('automation-save')
 
-    dialog.on('hide', lambda: _close_dialog(page))
+    dialog.on('hide', lambda: close_dialog(page))
     dialog.open()
 
 
@@ -452,7 +452,7 @@ async def _on_connect_plex(page: 'Page', button: ui.button, link: ui.link) -> No
             try:
                 await commands.get().submit(plex_dal.save_token, token)
             except CommandError as exc:
-                _notify_failure('Could not save the Plex token', exc)
+                notify_failure('Could not save the Plex token', exc)
                 break
             page._build_automations_page.refresh()
             return

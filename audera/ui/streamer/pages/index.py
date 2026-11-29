@@ -12,7 +12,6 @@ from audera.dal import automations as automations_dal
 from audera.dal import balance as balance_dal
 from audera.dal import settings as settings_dal
 from audera.dal import sources as sources_dal
-from audera.dal import volume as volume_dal
 from audera.domains import automations, household
 from audera.domains.sources import CATALOG, SourceDefinition, default_source, toggle
 from audera.errors import CommandError
@@ -23,6 +22,17 @@ from audera.ui import components, features
 from audera.ui.streamer import broker, commands
 from audera.ui.streamer.pages import _plex
 from audera.ui.streamer.pages._clients import _camilladsp, _snapserver
+from audera.ui.streamer.pages._shared import (
+    apply_volume,
+    attachable,
+    clock,
+    close_dialog,
+    enabled_ids,
+    label,
+    notify_failure,
+    status_dot,
+    stream_state,
+)
 
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
@@ -64,23 +74,6 @@ _SETUP_REQUIRED = 'setup required'
 # The catalog's only post-enable configuration flow, keyed on `SourceDefinition.setup`. Inlined
 # rather than tabled: one discriminator, one pair of `_plex` handlers.
 _SETUP_FLOW = 'plex_claim'
-
-
-def _close_dialog(page: 'Page') -> None:
-    """Clears ``_dialog_open`` and replays deferred tab refreshes if any were queued."""
-    page._dialog_open = False
-    tabs = page._deferred_tabs
-    if not tabs:
-        return
-    page._deferred_tabs = set()
-    if 'sources' in tabs:
-        page._build_sources_tab.refresh()
-    if 'settings' in tabs:
-        page._build_settings_tab.refresh()
-    if 'players' in tabs:
-        page._build_players_tab.refresh()
-    if 'automations' in tabs:
-        page._build_automations_page.refresh()
 
 
 async def render(page: 'Page', tab: str = _PLAYERS_TAB, passcode: str = '') -> None:
@@ -162,21 +155,10 @@ def build_sources_tab(page: 'Page') -> None:
     cancel the claim flow's own timers every tick. The statuses are refreshed at load, after each
     toggle, and at claim completion.
     """
-    enabled = _enabled_ids()
+    enabled = enabled_ids()
     status = _stream_status(page)
     for source in CATALOG:
         _build_source_card(page, source, enabled, status)
-
-
-def _enabled_ids() -> list[str]:
-    """Returns the enabled source ids that name a catalog entry, in catalog order.
-
-    Intersected with `CATALOG` at the point of use because `dal.sources` stores whatever was
-    toggled and does not filter: an id left behind by a removed catalog entry renders no card and
-    must not count toward the "at least one enabled" guard.
-    """
-    stored = set(sources_dal.get_enabled())
-    return [source.id for source in CATALOG if source.id in stored]
 
 
 def _remaining_ids(source_id: str) -> list[str]:
@@ -187,7 +169,7 @@ def _remaining_ids(source_id: str) -> list[str]:
     source_id: `str`
         The source id about to be disabled.
     """
-    return [id for id in _enabled_ids() if id != source_id]
+    return [id for id in enabled_ids() if id != source_id]
 
 
 def _stream_status(page: 'Page') -> dict[str, str]:
@@ -240,41 +222,6 @@ def _await_snapserver(page: 'Page') -> None:
         time.sleep(_READY_INTERVAL)
 
 
-def _attachable(source_id: str, status: dict[str, str]) -> bool:
-    """Returns whether a player's group may be pointed at `source_id`.
-
-    A source is attachable when Snapserver names it and its status word is not `'disabled'`.
-    `'playing'` and `'idle'` are both attachable. Absence and Snapserver's own `'disabled'` both
-    mean its backend is not feeding the stream, and an assignment made there produces silence with
-    no error.
-
-    Fails open: a word this build does not know stays attachable, since refusing a live source
-    reads as a broken control.
-
-    Parameters
-    ----------
-    source_id: `str`
-        The source id being offered as a destination.
-    status: `dict[str, str]`
-        Snapserver's status word per stream id, from `_stream_status`.
-    """
-    return status.get(source_id, '') not in ('', 'disabled')
-
-
-def _label(source_id: str) -> str:
-    """Returns a source id's display label, falling back to the id itself.
-
-    Parameters
-    ----------
-    source_id: `str`
-        The source id.
-    """
-    for source in CATALOG:
-        if source.id == source_id:
-            return source.label
-    return source_id
-
-
 def _setup_state(source: SourceDefinition) -> str | None:
     """Returns `source`'s pending-setup status label, or `None` when nothing is pending.
 
@@ -303,21 +250,6 @@ def _setup_state(source: SourceDefinition) -> str | None:
     except Exception:
         # Fail closed: a flow that raised reports nothing about whether it is done.
         return _SETUP_REQUIRED
-
-
-def _status_dot(text: str, hue: str) -> ui.element:
-    """Returns a status dot in `hue`, with `text` as its tooltip and its `aria-label`.
-
-    Parameters
-    ----------
-    text: `str`
-        The status word, from `_stream_state`.
-    hue: `str`
-        The Tailwind hue, from `_stream_state`.
-    """
-    dot = ui.element('span').classes(f'inline-block w-2 h-2 rounded-full bg-{hue}-500')
-    dot.props(f'role=img aria-label="{text}"').tooltip(text)
-    return dot
 
 
 def _build_source_card(
@@ -357,7 +289,7 @@ def _build_source_card(
                 if pending:
                     ui.label(pending).classes('text-sm text-amber-500').mark(f'source-status-{source.id}')
                 elif is_enabled:
-                    _status_dot(*_stream_state(source.id, status)).mark(f'source-status-{source.id}')
+                    status_dot(*stream_state(source.id, status)).mark(f'source-status-{source.id}')
             with ui.row().classes('items-center gap-2'):
                 spinner = ui.spinner(size='sm')
                 spinner.set_visibility(False)
@@ -456,7 +388,7 @@ async def _unlock_plexamp_off(page: 'Page') -> bool:
             'Turn off',
         )
     finally:
-        _close_dialog(page)
+        close_dialog(page)
 
 
 def _enable_source_write(source: SourceDefinition) -> None:
@@ -485,9 +417,9 @@ async def _enable_source(page: 'Page', source: SourceDefinition) -> None:
         await commands.get().submit(_enable_source_write, source)
     except (CommandError, RuntimeError) as exc:
         if source.id in sources_dal.get_enabled():
-            _notify_failure(f'{source.label} is enabled, but applying it failed', exc)
+            notify_failure(f'{source.label} is enabled, but applying it failed', exc)
         else:
-            _notify_failure(f'Could not enable {source.label}', exc)
+            notify_failure(f'Could not enable {source.label}', exc)
         page._build_sources_tab.refresh()
         return
 
@@ -506,7 +438,7 @@ def _disable_source_write(
     settings: Settings,
 ) -> bool:
     """Re-check invariants, reassign groups, DAL write + toggle.apply, through the command queue."""
-    enabled = _enabled_ids()
+    enabled = enabled_ids()
     if source.id not in enabled:
         return False
     if len(enabled) == 1:
@@ -541,7 +473,7 @@ async def _disable_source(page: 'Page', source: SourceDefinition, destination: s
     destination: `str | None`
         The source id to move this stream's groups to, or `None` when nothing is listening.
     """
-    enabled = _enabled_ids()
+    enabled = enabled_ids()
     if source.id not in enabled:
         page._build_sources_tab.refresh()
         return
@@ -556,9 +488,9 @@ async def _disable_source(page: 'Page', source: SourceDefinition, destination: s
         did_work = await commands.get().submit(_disable_source_write, source, destination, page.settings)
     except (CommandError, RuntimeError) as exc:
         if source.id not in sources_dal.get_enabled():
-            _notify_failure(f'{source.label} is disabled, but applying it failed', exc)
+            notify_failure(f'{source.label} is disabled, but applying it failed', exc)
         else:
-            _notify_failure(f'Could not disable {source.label}', exc)
+            notify_failure(f'Could not disable {source.label}', exc)
         page._build_sources_tab.refresh()
         return
 
@@ -652,7 +584,7 @@ def _open_disable_dialog(
         verb = 'is' if len(players) == 1 else 'are'
         ui.label(f'{names} {verb} listening to {source.label}.').classes('text-sm')
 
-        live = [id for id in remaining if _attachable(id, status)]
+        live = [id for id in remaining if attachable(id, status)]
         destination = None
         if live:
             ui.label('Move to').classes('text-xs text-gray-500 mt-2')
@@ -660,7 +592,7 @@ def _open_disable_dialog(
                 ui.select(
                     # Maps id -> label and submits the id. The two differ for Spotify, so
                     # `set_group_stream(gid, 'Spotify Connect')` mis-routes silently.
-                    {id: _label(id) for id in live},
+                    {id: label(id) for id in live},
                     # The destination Snapserver would pick on its own. Derived from the live
                     # subset, since a value absent from the options renders blank.
                     value=default_source(live),
@@ -677,7 +609,7 @@ def _open_disable_dialog(
             if state['handled']:
                 return
             state['handled'] = True
-            _close_dialog(page)
+            close_dialog(page)
             page._build_sources_tab.refresh()
 
         with ui.row().classes('justify-between w-full mt-4'):
@@ -690,7 +622,7 @@ def _open_disable_dialog(
 
             async def _on_confirm():
                 state['handled'] = True
-                _close_dialog(page)
+                close_dialog(page)
                 dialog.close()
                 await _disable_source(page, source, destination.value if destination is not None else None)
 
@@ -699,23 +631,6 @@ def _open_disable_dialog(
 
     dialog.on('hide', _dismiss)
     dialog.open()
-
-
-def _notify_failure(message: str, exc: Exception) -> None:
-    """Notifies a failed host mutation, preferring a service's own reason.
-
-    `getattr` rather than `exc.stderr` because `@platform.requires('dietpi')` raises
-    `RuntimeError`, which has no `stderr`.
-
-    Parameters
-    ----------
-    message: `str`
-        What was being attempted.
-    exc: `Exception`
-        The exception raised.
-    """
-    detail = (getattr(exc, 'stderr', '') or str(exc)).strip()
-    ui.notify(f'{message}: {detail}', type='negative', position='top-right')
 
 
 class _Assignment(NamedTuple):
@@ -767,16 +682,16 @@ def _assignment(
     streams: `dict[str, str]`
         The stream id per group id, from `_group_streams`.
     enabled: `list[str]`
-        The enabled source ids, from `_enabled_ids`.
+        The enabled source ids, from `enabled_ids`.
     """
     stream_id = streams.get(client.group_id, '') if client.group_id else ''
 
     # The current stream leads, so a group parked on a stream outside the enabled set still has its
     # own value among the options. A `ui.select` whose value is absent from its options renders
     # blank, which reads as "unassigned".
-    destinations = {stream_id: _label(stream_id)} if stream_id else {}
+    destinations = {stream_id: label(stream_id)} if stream_id else {}
     for id in enabled:
-        destinations.setdefault(id, _label(id))
+        destinations.setdefault(id, label(id))
 
     # Connected only, matching the tab's own contents, so the caption does not name a player that
     # appears nowhere on screen.
@@ -800,34 +715,11 @@ def _stream_caption(siblings: int) -> str:
     return f'Stream (shared with {siblings} other player{"" if siblings == 1 else "s"})'
 
 
-def _stream_state(stream_id: str, status: dict[str, str]) -> tuple[str, str]:
-    """Returns a stream's status `(text, hue)`, or `('', '')` for the unassigned section.
-
-    Snapserver's own vocabulary: `'playing'`, `'idle'`, or `'disabled'`, the last meaning its
-    backend process is not feeding the stream, plus `'not running'` when Snapserver has no such
-    stream. The hue is a Tailwind color name, rendered at 500.
-
-    Parameters
-    ----------
-    stream_id: `str`
-        The section's stream id, or `''` for the unassigned section.
-    status: `dict[str, str]`
-        Snapserver's status word per stream id, from `_stream_status`.
-    """
-    if not stream_id:
-        # Nothing is running at unassigned, so there is no status word to report.
-        return '', ''
-    if stream_id in status:
-        state = status[stream_id]
-        return state, 'green' if state == 'playing' else 'gray'
-    return 'not running', 'red'
-
-
 def _stream_tint(source_id: str, status: dict[str, str]) -> str:
     """Returns the assignment chip's colour classes: a text colour and a 10 % tint of the same
     hue.
 
-    `_stream_state`'s three rungs in the chip's own idiom, plus a fourth for the unassigned case,
+    `stream_state`'s three rungs in the chip's own idiom, plus a fourth for the unassigned case,
     which only the by-player layout can render. The tint makes liveness readable down a stack of
     cards without a second word on every row.
 
@@ -839,7 +731,7 @@ def _stream_tint(source_id: str, status: dict[str, str]) -> str:
         Snapserver's status word per stream id, from `_stream_status`.
     """
     # Unassigned is gray, since red would report a fault where there is none.
-    hue = _stream_state(source_id, status)[1] or 'gray'
+    hue = stream_state(source_id, status)[1] or 'gray'
     return f'text-{hue}-500 bg-{hue}-500/10'
 
 
@@ -858,8 +750,8 @@ def _stream_summary(source_id: str, status: dict[str, str]) -> str:
     """
     if not source_id:
         return _UNASSIGNED_MESSAGE
-    text, _ = _stream_state(source_id, status)
-    return f'{_label(source_id)} — {text}'
+    text, _ = stream_state(source_id, status)
+    return f'{label(source_id)} — {text}'
 
 
 def _move_destinations(assignment: _Assignment) -> dict[str, str]:
@@ -894,7 +786,7 @@ def _move_refusal(client: Player, destinations: dict[str, str], status: dict[str
     if not client.group_id:
         # `set_group_stream('', …)` is an RPC with no target.
         return _NO_GROUP_MESSAGE
-    if not any(_attachable(id, status) for id in destinations):
+    if not any(attachable(id, status) for id in destinations):
         # An attachable destination rather than any destination: a menu of nothing but greyed rows
         # offers no move.
         return _NO_DESTINATION_MESSAGE
@@ -920,7 +812,7 @@ def _sections(
     assignments: `dict[str, audera.ui.streamer.pages.index._Assignment]`
         Each client's stream assignment, keyed by client id.
     enabled: `list[str]`
-        The enabled source ids, from `_enabled_ids`.
+        The enabled source ids, from `enabled_ids`.
     """
     sections: dict[str, list[Player]] = {id: [] for id in enabled}
     for client in connected_clients:
@@ -954,7 +846,7 @@ def build_players_tab(page: 'Page') -> None:
     volumes = {c.id: state.volumes.get(c.id) for c in connected_clients}
 
     FF_GROUPING_BY_STREAM = features.flag_enabled(page.settings, features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_STREAM)
-    enabled = _enabled_ids()
+    enabled = enabled_ids()
     assignments = {c.id: _assignment(c, clients, streams, enabled) for c in connected_clients}
 
     if not FF_GROUPING_BY_STREAM:
@@ -999,13 +891,13 @@ def _build_stream_section(
     with ui.column().classes('w-full gap-2 mb-4'):
         with ui.row().classes('items-center gap-3 w-full'):
             (
-                ui.label(_label(stream_id) if stream_id else _UNASSIGNED_LABEL)
+                ui.label(label(stream_id) if stream_id else _UNASSIGNED_LABEL)
                 .classes('font-medium')
                 .mark(f'stream-header stream-header-{section_id}')
             )
-            text, hue = _stream_state(stream_id, status)
+            text, hue = stream_state(stream_id, status)
             if text:
-                _status_dot(text, hue).mark(f'stream-status-{section_id}')
+                status_dot(text, hue).mark(f'stream-status-{section_id}')
 
         if not members:
             with ui.card().classes('w-full mb-2'):
@@ -1154,7 +1046,7 @@ def _build_stream_chip(page: 'Page', client: Player, assignment: _Assignment, st
         nonlocal tint
         if not await _on_stream_change(page, client, source_id, refresh=False):
             return
-        text.set_text(_label(source_id))
+        text.set_text(label(source_id))
         moved = _stream_tint(source_id, status)
         # Removed by name rather than replaced wholesale, so the chip's shape classes survive.
         chip.classes(remove=tint, add=moved)
@@ -1176,7 +1068,7 @@ def _build_stream_chip(page: 'Page', client: Player, assignment: _Assignment, st
         with chip:
             with ui.row(wrap=False).classes('items-center gap-1'):
                 text = (
-                    ui.label(_label(assignment.stream_id) if assignment.stream_id else _UNASSIGNED_LABEL)
+                    ui.label(label(assignment.stream_id) if assignment.stream_id else _UNASSIGNED_LABEL)
                     .classes('text-sm')
                     .mark(f'player-stream-value-{client.id}')
                 )
@@ -1265,7 +1157,7 @@ def _build_move_menu(
         if e.value:
             page._dialog_open = True
         else:
-            _close_dialog(page)
+            close_dialog(page)
 
     menu.on_value_change(_on_menu_change)
 
@@ -1296,14 +1188,14 @@ def _build_move_menu_item(
     on_move: `Callable[[str], object]`
         What the row does with `source_id` when clicked, from `_build_move_menu`.
     """
-    if _attachable(source_id, status):
+    if attachable(source_id, status):
         ui.menu_item(label, on_click=lambda: on_move(source_id)).mark(f'player-move-{client.id}-{source_id}')
         return
 
     with ui.menu_item().mark(f'player-move-{client.id}-{source_id}') as item:
         with ui.row(wrap=False).classes('items-center justify-between gap-4 w-full'):
             ui.label(label)
-            text, hue = _stream_state(source_id, status)
+            text, hue = stream_state(source_id, status)
             ui.label(text).classes(f'text-sm text-{hue}-500').mark(f'player-move-status-{client.id}-{source_id}')
     item.set_enabled(False)
 
@@ -1334,15 +1226,15 @@ async def _on_stream_change(page: 'Page', client: Player, stream_id: str, refres
         Whether the move landed. `False` also means the tab has already been refreshed, so a caller
         that repaints in place must not touch its own elements afterwards.
     """
-    _close_dialog(page)
+    close_dialog(page)
     try:
         await commands.get().submit(_snapserver(page.settings).set_group_stream, client.group_id, stream_id)
     except CommandError as exc:
-        _notify_failure(f'Could not move {client.name}', exc)
+        notify_failure(f'Could not move {client.name}', exc)
         page._build_players_tab.refresh()
         return False
 
-    ui.notify(f'{client.name} moved to {_label(stream_id)}', type='positive', position='top-right')
+    ui.notify(f'{client.name} moved to {label(stream_id)}', type='positive', position='top-right')
     if refresh:
         page._build_players_tab.refresh()
     return True
@@ -1405,7 +1297,7 @@ def _open_settings_dialog(page: 'Page', client) -> None:
         with ui.row().classes('justify-between w-full mt-4'):
 
             def _on_cancel():
-                _close_dialog(page)
+                close_dialog(page)
                 dialog.close()
 
             async def _on_save(c=client, ni=name_input, li=latency_input):
@@ -1418,16 +1310,16 @@ def _open_settings_dialog(page: 'Page', client) -> None:
                         await commands.get().submit(snap.set_client_latency, c.id, int(li.value))
                         ui.notify(f'Latency set to {int(li.value)} ms', type='positive', position='top-right')
                 except CommandError as exc:
-                    _notify_failure('Save failed', exc)
+                    notify_failure('Save failed', exc)
 
-                _close_dialog(page)
+                close_dialog(page)
                 dialog.close()
                 page._build_players_tab.refresh()
 
             ui.button('Cancel', on_click=_on_cancel).props('flat dense')
             ui.button('Save', on_click=_on_save).props('dense')
 
-    dialog.on('hide', lambda: _close_dialog(page))
+    dialog.on('hide', lambda: close_dialog(page))
     dialog.open()
 
 
@@ -1441,22 +1333,11 @@ async def _reset_snap_volume(page: 'Page', client, vol_label=None) -> None:
     try:
         await commands.get().submit(_snapserver(page.settings).set_client_volume, client.id, 100, muted=False)
     except CommandError as exc:
-        _notify_failure('Could not reset Snapcast volume', exc)
+        notify_failure('Could not reset Snapcast volume', exc)
         return
     if vol_label is not None:
         vol_label.set_text('Current Volume 100%')
     ui.notify('Snapcast volume reset to 100%', type='positive', position='top-right')
-
-
-def _apply_volume(settings: Settings, camilla, client_id: str, percent: int) -> None:
-    """Writes one player's volume through the triad: CamillaDSP (the real loudness), the volume
-    DAL, and the Snapcast 0/100 mute sidecar. The slider and Save/Restore share this path so the
-    three writes never drift.
-    """
-    camilla.set_percent_volume(percent)
-    volume_dal.set(client_id, percent)
-    muted = percent <= 0
-    _snapserver(settings).set_client_volume(client_id, 0 if muted else 100, muted=muted)
 
 
 def _build_volume_controls(
@@ -1487,7 +1368,7 @@ def _build_volume_controls(
         percent = int(e.args)
         try:
             await commands.get().submit(
-                _apply_volume, page.settings, camilla, client_id, percent, coalesce_key=('volume', client_id)
+                apply_volume, page.settings, camilla, client_id, percent, coalesce_key=('volume', client_id)
             )
         except CommandError:
             pass
@@ -1586,14 +1467,9 @@ def _build_passcode_section(page: 'Page') -> None:
     with ui.row().classes('mb-4 w-full items-center justify-between h-9'):
         with ui.row().classes('gap-1 items-center').mark('passcode-status'):
             if is_set:
-                _status_dot('Passcode set', 'green')
+                status_dot('Passcode set', 'green')
                 ui.label('Passcode set').classes('text-sm text-gray-500')
         ui.button('Change' if is_set else 'Set', on_click=lambda: _open_passcode_dialog(page, is_set)).mark('set-passcode')
-
-
-def clock(t: datetime.time | datetime.datetime) -> str:
-    """Returns `t` as a 12-hour time with AM or PM, such as "6:45 AM"."""
-    return f'{t.hour % 12 or 12}:{t.minute:02d} {"AM" if t.hour < 12 else "PM"}'
 
 
 def _automations_status() -> tuple[str, str | None]:
@@ -1618,7 +1494,7 @@ def _build_automations_row() -> None:
     with ui.row().classes('mb-4 w-full items-center justify-between h-9'):
         with ui.row().classes('gap-1 items-center').mark('automations-status'):
             if hue is not None:
-                _status_dot(text, hue)
+                status_dot(text, hue)
             ui.label(text).classes('text-sm text-gray-500')
         ui.button('Open', on_click=lambda: ui.navigate.to('/automations')).mark('open-automations')
 
@@ -1654,7 +1530,7 @@ def _open_passcode_dialog(page: 'Page', is_set: bool) -> None:
                 problem.set_text('Enter 4 to 8 digits.')
                 return
             except CommandError as exc:
-                _notify_failure('Could not save the household passcode', exc)
+                notify_failure('Could not save the household passcode', exc)
                 return
             ui.notify('Saved the household passcode.', type='positive', position='top-right')
             dialog.close()
@@ -1664,7 +1540,7 @@ def _open_passcode_dialog(page: 'Page', is_set: bool) -> None:
             ui.button('Cancel', on_click=dialog.close).props('flat dense')
             ui.button('Save', on_click=_on_save).props('dense').mark('save-passcode')
 
-    dialog.on('hide', lambda: _close_dialog(page))
+    dialog.on('hide', lambda: close_dialog(page))
     dialog.open()
 
 
@@ -1708,7 +1584,7 @@ async def _on_restore_reference_balance(page: 'Page') -> None:
             continue
         try:
             await commands.get().submit(
-                _apply_volume,
+                apply_volume,
                 page.settings,
                 _camilladsp(player.host),
                 player.id,
