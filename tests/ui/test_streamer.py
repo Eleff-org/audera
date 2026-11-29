@@ -42,7 +42,7 @@ from audera.models.settings import Settings
 from audera.services import system
 from audera.ui import components, features
 from audera.ui.streamer import broker, commands
-from audera.ui.streamer.pages import Page, _shared, current, index, sources
+from audera.ui.streamer.pages import Page, _shared, current, players, sources
 from audera.ui.streamer.pages import dsp as dsp_page
 from audera.ui.streamer.pages.dsp import _band_summary
 
@@ -1597,7 +1597,7 @@ async def test_players_tab_chip_is_disabled_without_a_group(
     # is an RPC with no target either way.
     assert not _stream_chip(user, 'abc123').enabled
     assert _stream_value(user, 'abc123') == 'Unassigned'
-    assert index._NO_GROUP_MESSAGE in [tooltip.text for tooltip in _elements(user, kind=ui.tooltip)]
+    assert players._NO_GROUP_MESSAGE in [tooltip.text for tooltip in _elements(user, kind=ui.tooltip)]
 
 
 async def test_players_tab_chip_is_disabled_without_a_running_destination(
@@ -1610,7 +1610,7 @@ async def test_players_tab_chip_is_disabled_without_a_running_destination(
     # Both triggers refuse on the same two grounds, via `_move_refusal`, so the chip is disabled
     # wherever the by-stream button would be.
     assert not _stream_chip(user, 'abc123').enabled
-    assert index._NO_DESTINATION_MESSAGE in [tooltip.text for tooltip in _elements(user, kind=ui.tooltip)]
+    assert players._NO_DESTINATION_MESSAGE in [tooltip.text for tooltip in _elements(user, kind=ui.tooltip)]
 
 
 async def test_players_tab_unreachable_groups_still_offer_the_enabled_set(
@@ -2005,7 +2005,7 @@ async def test_players_tab_by_stream_move_button_is_disabled_without_a_group(
     await user.open('/')
     button = _only(user, ui.button, 'player-move-abc123')
     assert not button.enabled
-    assert index._NO_GROUP_MESSAGE in [tooltip.text for tooltip in _elements(user, kind=ui.tooltip)]
+    assert players._NO_GROUP_MESSAGE in [tooltip.text for tooltip in _elements(user, kind=ui.tooltip)]
 
 
 async def test_players_tab_by_stream_move_button_is_disabled_without_a_running_destination(
@@ -2020,7 +2020,7 @@ async def test_players_tab_by_stream_move_button_is_disabled_without_a_running_d
     # requiring the menu to be opened.
     button = _only(user, ui.button, 'player-move-abc123')
     assert not button.enabled
-    assert index._NO_DESTINATION_MESSAGE in [tooltip.text for tooltip in _elements(user, kind=ui.tooltip)]
+    assert players._NO_DESTINATION_MESSAGE in [tooltip.text for tooltip in _elements(user, kind=ui.tooltip)]
 
 
 async def test_players_tab_by_stream_minimized_card_keeps_a_disabled_move_button(
@@ -2044,7 +2044,7 @@ async def test_players_tab_by_stream_menu_names_the_blast_radius(
     await user.open('/')
     # The same caption as the by-player select, from the same helper, so the wording cannot
     # drift between the two layouts.
-    await user.should_see(index._stream_caption(1))
+    await user.should_see(players._stream_caption(1))
 
 
 async def test_players_tab_by_stream_reads_stream_status_from_hub(
