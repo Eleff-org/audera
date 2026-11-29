@@ -5,6 +5,7 @@ import datetime
 import inspect
 import os
 import subprocess
+import sys
 import time
 from types import SimpleNamespace
 from typing import Callable, TypeVar
@@ -2944,6 +2945,26 @@ async def test_a_new_passcode_shows_on_every_connected_page(audera_home, mock_sn
     first.find('Settings').click()
     await _set_passcode(first, '2580')
     await second.should_see('Passcode set')
+
+
+async def test_a_feature_change_keeps_a_passcode_reset_from_the_cli(
+    audera_home, audera_home_process, mock_snapserver_empty, user: User
+):
+    _, env = audera_home_process
+    Page().load()
+    household.set_passcode('2580')
+    await user.open('/')
+    user.find('Settings').click()
+    await user.should_see('Passcode set')
+
+    cli = [sys.executable, '-c', 'from audera.cli.audera import main; main()', 'streamer', 'passcode', 'reset']
+    subprocess.run(cli, check=True, capture_output=True, env=env, timeout=60)
+    assert not household.has_passcode()
+
+    with user:
+        user.find(kind=ui.toggle, content='Decibels').elements.pop().value = 'db'
+    await _settled(lambda: settings_dal.get().features['volume'] == 'db')
+    assert not household.has_passcode()
 
 
 _PLAYLISTS = [

@@ -1669,16 +1669,13 @@ def _open_passcode_dialog(page: 'Page', is_set: bool) -> None:
 
 
 async def _on_feature_change(page: 'Page', key: str, value: str) -> None:
-    """Persists a feature-flag selection and refreshes the Players tab to reflect it."""
-    updated = page.settings.model_copy(deep=True)
-    updated.features[key] = value
+    """Persists a feature-option selection and refreshes the Players tab to reflect it."""
     try:
-        await commands.get().submit(settings_dal.save, updated)
+        page.settings = await commands.get().submit(settings_dal.set_feature, key, value)
     except CommandError:
         ui.notify('Could not save settings', type='negative', position='top-right')
         page._build_players_tab.refresh()
         return
-    page.settings = updated
     page._build_players_tab.refresh()
 
 
