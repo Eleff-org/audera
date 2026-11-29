@@ -183,6 +183,14 @@ _PAGE_CSS = """
       border-radius: 0 !important;
       box-shadow: none !important;
       overflow: hidden;
+      /* overflow: hidden drops the min-height to 0, so a scrolling dialog squeezed it to a line. */
+      flex-shrink: 0;
+    }
+    /* A form's segmented control (the automation editor) fills its row. */
+    .q-btn-toggle.audera-seg .q-btn {
+      padding: 5px 0 !important;
+      font-size: 13px;
+      line-height: 1.45;
     }
     .q-btn-toggle .q-btn {
       background: none !important;
@@ -203,6 +211,47 @@ _PAGE_CSS = """
       color: var(--paper) !important;
     }
   }
+
+  /* Automation editor: color swatches, day chips and single-choice rows. Plain elements, not
+     q-btn, so the underline reset above does not apply. */
+  .audera-swatch {
+    width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
+  }
+  .audera-swatch[aria-pressed='true'] { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .audera-swatch.audera-used { opacity: .3; }
+  .audera-day {
+    display: inline-block; border: 1px solid var(--rule-strong); padding: 3px 9px; font-size: 13px;
+    margin: 0 4px 4px 0; background: none; color: var(--ink); cursor: pointer;
+  }
+  .audera-day[aria-pressed='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .audera-check { padding: 5px 0; }
+  .audera-check .q-checkbox__inner--falsy { color: var(--ink-3); }
+  .audera-check .q-checkbox__label { padding-left: 10px; }
+  .audera-row {
+    display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--rule);
+    cursor: pointer;
+  }
+  .audera-picker {
+    display: flex; align-items: center; border-bottom: 1px solid var(--rule-strong); padding: 6px 0;
+    font-size: 15px; cursor: pointer;
+  }
+  .audera-radio {
+    width: 18px; height: 18px; border: 2px solid var(--ink-3); border-radius: 50%; flex: none; position: relative;
+  }
+  .audera-row[aria-checked='true'] .audera-radio { border-color: var(--ink); }
+  .audera-row[aria-checked='true'] .audera-radio::after {
+    content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--ink);
+  }
+
+  /* Household passcode: a centered PIN field, and the error under it. */
+  .audera-pin { width: 160px; margin: 18px auto 6px; }
+  .audera-pin .q-field__control { height: auto; min-height: 0; }
+  .audera-pin input {
+    text-align: center; font: 22px var(--font-mono); letter-spacing: .4em; padding: 6px 0;
+    border-bottom: 2px solid var(--ink);
+  }
+  .audera-passcode input { font-family: var(--font-mono); }
+  .audera-error { color: var(--q-negative); font-size: 13px; text-align: center; min-height: 18px; }
 </style>
 """
 

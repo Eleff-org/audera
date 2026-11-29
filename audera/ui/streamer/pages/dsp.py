@@ -596,15 +596,7 @@ async def render(page: 'Page', player_id: str) -> None:
         # Persistent handle + empty-state tip, both toggled by the forward-closure
         # `_mark_changed`: the chart shows only once a band exists, the tip otherwise.
         chart = components.response_plot.render(state['staged'])
-        with (
-            ui.column()
-            .classes('w-full gap-1 border-l-4 border-blue-500 rounded px-3 py-2')
-            .style('background-color: rgba(59, 130, 246, 0.1)') as chart_message
-        ):
-            with ui.row().classes('items-center gap-1.5'):
-                ui.icon('info').classes('text-blue-600 text-base')
-                ui.label('Info').classes('text-sm font-semibold text-gray-800')
-            ui.html('Load a preset or click <b>+ ADD BAND</b> to build a DSP pipeline.').classes('text-sm text-gray-700')
+        chart_message = components.callout.info('Load a preset or click <b>+ Add band</b> to build a DSP pipeline.')
 
         # Band info (left) and Add band (right) share one fixed row above the scrolling table:
         # right-aligning the button favours one-handed phone use, and merging the two rows leaves

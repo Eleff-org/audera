@@ -118,6 +118,14 @@ def main():
     )
     _STREAMER_UNITS_PARSER.set_defaults(func=commands.streamer_units)
 
+    _STREAMER_PASSCODE_PARSER = _STREAMER_VERB_SUBPARSER.add_parser(
+        name='passcode',
+        help='Manage the household passcode.',
+        epilog='Execute `audera streamer passcode --help` for help.',
+    )
+    _STREAMER_PASSCODE_PARSER.add_argument('action', choices=['reset'], help='`reset` removes the household passcode.')
+    _STREAMER_PASSCODE_PARSER.set_defaults(func=commands.streamer_passcode)
+
     # player subject
     _PLAYER_PARSER = _SUBJECT_SUBPARSER.add_parser(
         name='player',

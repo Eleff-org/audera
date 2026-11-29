@@ -16,8 +16,12 @@ class Settings(BaseModel):
         The hostname or IP address of the Snapserver instance.
     features: `dict[str, str]`
         A mapping of feature-flag keys to the selected option value.
+    passcode_hash: `str`
+        The household passcode as `salt:digest` in hex, or `''` when no passcode is set
+        (`audera.domains.household`).
     """
 
     plexamp_host: str
     snapserver_host: str
     features: dict[str, str] = Field(default_factory=dict)
+    passcode_hash: str = ''

@@ -43,4 +43,16 @@ Configure a parametric EQ per player via presets, imported configs, or crafted b
 
 </td>
 </tr>
+<tr>
+<td align="center" width="50%" valign="top">
+
+<img src="../website/assets/automations.webp" alt="Automations page with a Schedule card that plays a Plex playlist on two players" width="260">
+
+**Automations** - _Music at the times you choose_
+
+Add an automation on the Automations page, under Settings. An automation plays a Plex playlist on the players you choose, on a Schedule or when you start it, with a fade in and a fade out. Audera asks for the household passcode before anyone changes an automation. Turn on PlexAmp in Sources and set a household passcode in Settings first. Audera does not play automations yet.
+
+</td>
+<td width="50%"></td>
+</tr>
 </table>

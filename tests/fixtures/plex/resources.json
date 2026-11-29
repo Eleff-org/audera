@@ -1,0 +1,244 @@
+[
+  {
+    "name": "Svartalfheim",
+    "product": "Plex Media Server",
+    "productVersion": "1.43.5.11079-b3b13e506",
+    "platform": "Linux",
+    "platformVersion": "6.18.58-Unraid",
+    "device": "Docker Container",
+    "clientIdentifier": "93b976fa3760970120192c4d4850af88f11ef293",
+    "provides": "server",
+    "ownerId": 162506107,
+    "sourceTitle": "TheGhostintheMachine",
+    "publicAddress": "203.0.113.1",
+    "accessToken": "REDACTED",
+    "searchEnabled": true,
+    "createdAt": "2025-03-03T21:55:46Z",
+    "lastSeenAt": "2026-11-29T13:27:27Z",
+    "owned": false,
+    "home": true,
+    "synced": false,
+    "relay": false,
+    "presence": true,
+    "httpsRequired": false,
+    "publicAddressMatches": false,
+    "dnsRebindingProtection": false,
+    "natLoopbackSupported": false,
+    "connections": [
+      {
+        "protocol": "https",
+        "address": "203.0.113.2",
+        "port": 32400,
+        "uri": "https://203-0-113-2.a44abc1b146f4fd1a098ac4870a46112.plex.direct:32400",
+        "local": true,
+        "relay": false,
+        "IPv6": false
+      },
+      {
+        "protocol": "https",
+        "address": "203.0.113.3",
+        "port": 32400,
+        "uri": "https://203-0-113-3.a44abc1b146f4fd1a098ac4870a46112.plex.direct:32400",
+        "local": false,
+        "relay": false,
+        "IPv6": false
+      },
+      {
+        "protocol": "https",
+        "address": "203.0.113.4",
+        "port": 32400,
+        "uri": "https://203-0-113-4.a44abc1b146f4fd1a098ac4870a46112.plex.direct:32400",
+        "local": true,
+        "relay": false,
+        "IPv6": false
+      },
+      {
+        "protocol": "https",
+        "address": "203.0.113.5",
+        "port": 32400,
+        "uri": "https://203-0-113-5.a44abc1b146f4fd1a098ac4870a46112.plex.direct:32400",
+        "local": true,
+        "relay": false,
+        "IPv6": false
+      },
+      {
+        "protocol": "https",
+        "address": "203.0.113.6",
+        "port": 32400,
+        "uri": "https://203-0-113-6.a44abc1b146f4fd1a098ac4870a46112.plex.direct:32400",
+        "local": true,
+        "relay": false,
+        "IPv6": false
+      },
+      {
+        "protocol": "https",
+        "address": "203.0.113.7",
+        "port": 32400,
+        "uri": "https://203-0-113-7.a44abc1b146f4fd1a098ac4870a46112.plex.direct:32400",
+        "local": true,
+        "relay": false,
+        "IPv6": false
+      },
+      {
+        "protocol": "https",
+        "address": "203.0.113.8",
+        "port": 32400,
+        "uri": "https://203-0-113-8.a44abc1b146f4fd1a098ac4870a46112.plex.direct:32400",
+        "local": true,
+        "relay": false,
+        "IPv6": false
+      },
+      {
+        "protocol": "https",
+        "address": "203.0.113.9",
+        "port": 32400,
+        "uri": "https://203-0-113-9.a44abc1b146f4fd1a098ac4870a46112.plex.direct:32400",
+        "local": true,
+        "relay": false,
+        "IPv6": false
+      },
+      {
+        "protocol": "https",
+        "address": "203.0.113.10",
+        "port": 32400,
+        "uri": "https://203-0-113-10.a44abc1b146f4fd1a098ac4870a46112.plex.direct:32400",
+        "local": true,
+        "relay": false,
+        "IPv6": false
+      },
+      {
+        "protocol": "https",
+        "address": "203.0.113.11",
+        "port": 32400,
+        "uri": "https://203-0-113-11.a44abc1b146f4fd1a098ac4870a46112.plex.direct:32400",
+        "local": true,
+        "relay": false,
+        "IPv6": false
+      },
+      {
+        "protocol": "https",
+        "address": "203.0.113.12",
+        "port": 32400,
+        "uri": "https://203-0-113-12.a44abc1b146f4fd1a098ac4870a46112.plex.direct:32400",
+        "local": true,
+        "relay": false,
+        "IPv6": false
+      },
+      {
+        "protocol": "https",
+        "address": "203.0.113.13",
+        "port": 32400,
+        "uri": "https://203-0-113-13.a44abc1b146f4fd1a098ac4870a46112.plex.direct:32400",
+        "local": true,
+        "relay": false,
+        "IPv6": false
+      },
+      {
+        "protocol": "https",
+        "address": "203.0.113.14",
+        "port": 32400,
+        "uri": "https://203-0-113-14.a44abc1b146f4fd1a098ac4870a46112.plex.direct:32400",
+        "local": true,
+        "relay": false,
+        "IPv6": false
+      },
+      {
+        "protocol": "https",
+        "address": "203.0.113.15",
+        "port": 32400,
+        "uri": "https://203-0-113-15.a44abc1b146f4fd1a098ac4870a46112.plex.direct:32400",
+        "local": true,
+        "relay": false,
+        "IPv6": false
+      },
+      {
+        "protocol": "https",
+        "address": "203.0.113.16",
+        "port": 32400,
+        "uri": "https://203-0-113-16.a44abc1b146f4fd1a098ac4870a46112.plex.direct:32400",
+        "local": true,
+        "relay": false,
+        "IPv6": false
+      },
+      {
+        "protocol": "https",
+        "address": "203.0.113.1",
+        "port": 32405,
+        "uri": "https://203-0-113-1.a44abc1b146f4fd1a098ac4870a46112.plex.direct:32405",
+        "local": false,
+        "relay": false,
+        "IPv6": false
+      }
+    ]
+  },
+  {
+    "name": "Android",
+    "product": "Plexamp",
+    "productVersion": "4.12.4",
+    "platform": "Android",
+    "platformVersion": "17",
+    "device": "Android",
+    "clientIdentifier": "58dfe961-4be2-4109-99ed-ab26f432f093",
+    "provides": "client,player,pubsub-player",
+    "ownerId": null,
+    "sourceTitle": null,
+    "publicAddress": "203.0.113.17",
+    "accessToken": null,
+    "searchEnabled": false,
+    "createdAt": "2026-02-28T00:25:23Z",
+    "lastSeenAt": "2026-11-29T03:22:18Z",
+    "owned": true,
+    "home": false,
+    "synced": false,
+    "relay": false,
+    "presence": true,
+    "httpsRequired": false,
+    "publicAddressMatches": true,
+    "connections": [
+      {
+        "protocol": "http",
+        "address": "203.0.113.18",
+        "port": 32500,
+        "uri": "http://203.0.113.18:32500",
+        "local": true,
+        "relay": false,
+        "IPv6": false
+      }
+    ]
+  },
+  {
+    "name": "audera 8b8eb5",
+    "product": "Plexamp",
+    "productVersion": "4.13.2",
+    "platform": "Linux",
+    "platformVersion": "6.18.39+rpt-rpi-2712",
+    "device": "Linux",
+    "clientIdentifier": "9a468130-b2b7-492a-baec-0afd07e7f2ac",
+    "provides": "client,player,pubsub-player",
+    "ownerId": null,
+    "sourceTitle": null,
+    "publicAddress": "203.0.113.17",
+    "accessToken": null,
+    "searchEnabled": false,
+    "createdAt": "2026-08-15T00:56:25Z",
+    "lastSeenAt": "2026-11-29T01:11:08Z",
+    "owned": true,
+    "home": false,
+    "synced": false,
+    "relay": false,
+    "presence": true,
+    "httpsRequired": false,
+    "publicAddressMatches": true,
+    "connections": [
+      {
+        "protocol": "http",
+        "address": "203.0.113.19",
+        "port": 32500,
+        "uri": "http://203.0.113.19:32500",
+        "local": true,
+        "relay": false,
+        "IPv6": false
+      }
+    ]
+  }
+]

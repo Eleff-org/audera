@@ -5,20 +5,24 @@ import os
 import socket
 import subprocess
 import time
-import uuid
-from importlib.metadata import version as _pkg_version
 from typing import TYPE_CHECKING, Literal, Optional
 
-import httpx
 from nicegui import ui
 
 import audera
 from audera import io
+from audera.clients import plex
+from audera.dal import plex as plex_dal
 from audera.dal import sources as sources_dal
 from audera.services import system
 
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
+
+# Module-level names, so that a test can patch the plex.tv calls of the claim flow.
+_create_plex_pin = plex.create_pin
+_poll_plex_pin = plex.poll_pin
+_get_claim_token = plex.get_claim_token
 
 # The claim token is passed through a systemd drop-in because PlexAmp consumes it once at
 # process start.
@@ -49,15 +53,6 @@ SETUP_REQUIRED: str = 'setup required'
 # How often the starting panel re-probes. The Sources tab is otherwise unpolled; see
 # `_build_starting_panel`.
 _STARTING_POLL: float = 5
-
-_PLEX_CLIENT_ID = str(uuid.uuid4())
-_PLEX_HEADERS = {
-    'X-Plex-Product': audera.NAME,
-    'X-Plex-Version': _pkg_version('audera'),
-    'X-Plex-Client-Identifier': _PLEX_CLIENT_ID,
-    'X-Plex-Platform': 'Linux',
-    'Accept': 'application/json',
-}
 
 
 def _active_seconds() -> Optional[float]:
@@ -104,38 +99,6 @@ def _plexamp_state() -> Literal['inactive', 'starting', 'unclaimed', 'claimed']:
     # time since activation is what separates a starting PlexAmp from an unclaimed one.
     elapsed = _active_seconds()
     return 'starting' if elapsed is not None and elapsed < STARTUP_GRACE else 'unclaimed'
-
-
-def _create_plex_pin() -> tuple[int, str]:
-    resp = httpx.post(
-        'https://plex.tv/api/v2/pins',
-        params={'strong': 'true'},
-        headers=_PLEX_HEADERS,
-        timeout=10,
-    )
-    resp.raise_for_status()
-    data = resp.json()
-    return data['id'], data['code']
-
-
-def _poll_plex_pin(pin_id: int) -> Optional[str]:
-    resp = httpx.get(
-        f'https://plex.tv/api/v2/pins/{pin_id}',
-        headers=_PLEX_HEADERS,
-        timeout=5,
-    )
-    resp.raise_for_status()
-    return resp.json().get('authToken') or None
-
-
-def _get_claim_token(auth_token: str) -> str:
-    resp = httpx.get(
-        'https://plex.tv/api/claim/token.json',
-        headers={**_PLEX_HEADERS, 'X-Plex-Token': auth_token},
-        timeout=10,
-    )
-    resp.raise_for_status()
-    return resp.json()['token']
 
 
 def _restart_plexamp_with_claim(claim_token: str) -> None:
@@ -253,11 +216,7 @@ def _build_claim_flow(page: 'Page') -> None:
             connect_btn.enable()
             return
 
-        auth_url = (
-            f'https://app.plex.tv/auth/#!?clientID={_PLEX_CLIENT_ID}'
-            f'&code={pin_code}'
-            f'&context%5Bdevice%5D%5Bproduct%5D={audera.NAME}'
-        )
+        auth_url = plex.auth_url(pin_code)
         ui.navigate.to(auth_url, new_tab=True)
         status_label.set_text('Waiting for Plex authorization…')
         auth_link.props(f'href="{auth_url}"')
@@ -298,6 +257,8 @@ def _build_claim_flow(page: 'Page') -> None:
             status_label.set_text('Authorized. Claiming PlexAmp…')
 
             try:
+                # The Automations page lists playlists with the same account token.
+                await asyncio.to_thread(plex_dal.save_token, auth_token)
                 claim_token = await asyncio.to_thread(_get_claim_token, auth_token)
                 await asyncio.to_thread(_restart_plexamp_with_claim, claim_token)
             except Exception as exc:

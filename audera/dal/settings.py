@@ -100,6 +100,16 @@ def save(settings_: settings.Settings) -> settings.Settings:
     return settings_
 
 
+def set_feature(key: str, value: str) -> settings.Settings:
+    """Saves one feature option over the settings in the file, and returns the saved settings.
+
+    The CLI writes `settings.json` from another process, so a page's own copy of the settings can be old.
+    """
+    current = get()
+    current.features[key] = value
+    return save(current)
+
+
 def update(new: settings.Settings) -> settings.Settings:
     """Updates the settings configuration file `~/.audera/settings.json`.
 

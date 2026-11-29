@@ -5,7 +5,9 @@ import asyncio
 from nicegui import app, ui
 
 import audera
+from audera.dal import automations as automations_dal
 from audera.dal import balance as balance_dal
+from audera.dal import plex as plex_dal
 from audera.dal import settings as settings_dal
 from audera.dal import sources as sources_dal
 from audera.dal import volume as volume_dal
@@ -55,24 +57,27 @@ def _on_dirty() -> None:
 
 
 def _on_sources_changed() -> None:
-    """Refresh Sources + Players tabs on every connected client after a sources DAL write."""
+    """Refresh Sources + Players tabs and the Automations page on every connected client after a
+    sources DAL write, since the Automations page needs PlexAmp on."""
     if _loop is None:
         return
 
     def _apply():
         for client, page in connected_pages():
             if page._dialog_open:
-                page._deferred_tabs.update(('sources', 'players'))
+                page._deferred_tabs.update(('sources', 'players', 'automations'))
                 continue
             with client:
                 page._build_sources_tab.refresh()
                 page._build_players_tab.refresh()
+                page._build_automations_page.refresh()
 
     _loop.call_soon_threadsafe(_apply)
 
 
 def _on_settings_changed() -> None:
-    """Reload settings and refresh Players + Settings tabs on every connected client."""
+    """Reload settings and refresh Players + Settings tabs and the Automations page on every
+    connected client, since the Automations page needs the household passcode."""
     if _loop is None:
         return
     new_settings = _load_settings()
@@ -81,11 +86,32 @@ def _on_settings_changed() -> None:
         for client, page in connected_pages():
             page.settings = new_settings.model_copy(deep=True)
             if page._dialog_open:
-                page._deferred_tabs.update(('players', 'settings'))
+                page._deferred_tabs.update(('players', 'settings', 'automations'))
                 continue
             with client:
                 page._build_players_tab.refresh()
                 page._build_settings_tab.refresh()
+                page._build_automations_page.refresh()
+
+    _loop.call_soon_threadsafe(_apply)
+
+
+def _on_automations_changed() -> None:
+    """Refresh the Settings tab's Automations row and the Automations page on every connected client.
+
+    Audera calls this after a write to the automations or the Plex token.
+    """
+    if _loop is None:
+        return
+
+    def _apply():
+        for client, page in connected_pages():
+            if page._dialog_open:
+                page._deferred_tabs.update(('settings', 'automations'))
+                continue
+            with client:
+                page._build_settings_tab.refresh()
+                page._build_automations_page.refresh()
 
     _loop.call_soon_threadsafe(_apply)
 
@@ -150,6 +176,8 @@ def _start() -> None:
     settings_dal.on_change(_on_settings_changed)
     volume_dal.on_change(_on_volume_changed)
     balance_dal.on_change(_on_balance_changed)
+    automations_dal.on_change(_on_automations_changed)
+    plex_dal.on_change(_on_automations_changed)
 
 
 def run() -> None:

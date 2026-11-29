@@ -3,9 +3,12 @@
 import pytest
 import yaml
 
+import audera.dal.settings as settings_dal
 import audera.dal.sources as sources_dal
 from audera.cli import commands, conf
+from audera.domains import household
 from audera.domains.sources import CATALOG
+from audera.models.settings import Settings
 from audera.services import netifaces
 from audera.ui import setup, streamer
 from audera.ui.setup import _mock
@@ -365,3 +368,18 @@ def test_player_start_enters_setup_when_the_retry_gate_fails(monkeypatch):
     commands.player_start()
 
     assert calls == ['gate', ('setup', {'role': 'player'})]
+
+
+def test_passcode_reset_removes_the_passcode(audera_cli):
+    """The device owner resets a forgotten passcode over SSH, and the web app shows Set again."""
+    settings_dal.create(Settings(plexamp_host='localhost', snapserver_host='localhost'))
+    household.set_passcode('2580')
+    result = audera_cli('streamer', 'passcode', 'reset')
+    assert result.returncode == 0
+    assert 'Audera removed the household passcode.' in result.stdout
+    assert not household.has_passcode()
+    assert audera_cli('streamer', 'passcode', 'reset').stdout == 'No household passcode is set.\n'
+
+
+def test_passcode_rejects_an_unknown_action(audera_cli):
+    assert audera_cli('streamer', 'passcode', 'show').returncode == 2

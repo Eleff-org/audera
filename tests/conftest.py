@@ -43,8 +43,10 @@ def _wait_for_client(host: str, port: int, timeout: float = 90) -> None:
 @pytest.fixture
 def audera_home(tmp_path, monkeypatch):
     for module, subdir in [
+        ('audera.dal.automations', 'automations'),
         ('audera.dal.balance', 'balance'),
         ('audera.dal.dsp', 'dsp'),
+        ('audera.dal.plex', 'plex'),
         ('audera.dal.presets', 'dsp/presets'),
         ('audera.dal.settings', 'settings'),
         ('audera.dal.sources', 'sources'),
@@ -64,14 +66,16 @@ def audera_home_process(tmp_path, monkeypatch):
     attribute, which reaches this process only. `audera/dal/path.py` computes `HOME` from
     `expanduser('~')` at import, and `ntpath.expanduser` reads `USERPROFILE` then `HOMEDRIVE` +
     `HOMEPATH`, never `HOME`; so isolating the home takes `HOME`/`USERPROFILE` set and
-    `HOMEDRIVE`/`HOMEPATH` popped. `sources_dal.PATH` is pointed at the same directory the child
-    resolves so a test can seed that home in-process and have the child read it.
+    `HOMEDRIVE`/`HOMEPATH` popped. `sources_dal.PATH` and `settings_dal.PATH` are pointed at the same
+    directory the child resolves so a test can seed that home in-process and have the child read it.
     """
+    from audera.dal import settings as settings_dal
     from audera.dal import sources as sources_dal
 
     home = tmp_path / 'home'
     (home / '.audera').mkdir(parents=True)
     monkeypatch.setattr(sources_dal, 'PATH', str(home / '.audera'))
+    monkeypatch.setattr(settings_dal, 'PATH', str(home / '.audera'))
 
     env = {**os.environ, 'HOME': str(home), 'USERPROFILE': str(home)}
     env.pop('HOMEDRIVE', None)

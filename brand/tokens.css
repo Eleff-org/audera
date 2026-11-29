@@ -68,6 +68,14 @@
   --up:      #5A7A4A;
   --up-wash: #ECF2E8;
 
+  /* ---- Automations (one color per automation: its card and its chip) ---- */
+  --auto-blue:   #2F5F8A;  --auto-blue-wash:   #E3ECF5;
+  --auto-orange: #A55418;  --auto-orange-wash: #F8E7D8;
+  --auto-red:    #A3302C;  --auto-red-wash:    #F6E0DE;
+  --auto-purple: #6A4A93;  --auto-purple-wash: #ECE5F4;
+  --auto-teal:   #2C6E6A;  --auto-teal-wash:   #DDEFEC;
+  --auto-pink:   #9A3C6C;  --auto-pink-wash:   #F5E1EB;
+
   /* ---- Typography ---- */
   --font-display: 'Fraunces', Georgia, serif;
   --font-sans:    'Inter', system-ui, sans-serif;

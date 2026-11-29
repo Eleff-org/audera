@@ -19,6 +19,7 @@ Use the `audera_home` fixture from `conftest.py`: it monkeypatches the module-le
 | `test_snapserver_sources.py` | The same image booted with every catalogued source enabled |
 | `test_camilladsp.py` | Real CamillaDSP binary in a custom testcontainer (Docker) |
 | `test_plexamp.py` | `respx` HTTP mock over `httpx` |
+| `test_plex.py` | `respx` HTTP mock over `httpx`, with responses captured from plex.tv and a shared Plex server |
 
 ## Systemd lane
 
