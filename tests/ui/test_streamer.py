@@ -6,6 +6,7 @@ import inspect
 import os
 import subprocess
 import sys
+import threading
 import time
 from types import SimpleNamespace
 from typing import Callable, TypeVar
@@ -3099,6 +3100,32 @@ async def test_automations_page_adds_an_automation_behind_the_passcode(automatio
     assert (saved.player_ids, saved.playlist.title, saved.color, saved.enabled) == (['abc123'], 'Morning Coffee', 'blue', True)
     await user.should_see('Mon – Fri · 6:45 AM · 45 min')
     await user.should_see('Living Room · Morning Coffee')
+
+
+async def test_automations_page_shows_loading_playlists_during_the_plex_lookup(automations_ready, monkeypatch, user: User):
+    release, calls = threading.Event(), []
+    server = PlexClient.server
+
+    def _slow_server(self):
+        calls.append(1)
+        release.wait(10)
+        return server(self)
+
+    monkeypatch.setattr(PlexClient, 'server', _slow_server)
+    Page().load()
+    await user.open('/automations')
+    user.find(marker='add-automation').click()
+    await _unlock(user)
+    await user.should_see(marker='automation-name')
+    user.find(marker='automation-playlist').click()
+    await user.should_see('Loading playlists…')
+    user.find(marker='automation-playlist').click()
+    assert calls == [1]
+    release.set()
+    await user.should_see(marker='playlist-11')
+    user.find('Cancel').click()
+    await user.should_see('Choose a playlist')
+    assert calls == [1]
 
 
 async def test_automations_page_a_wrong_passcode_keeps_the_editor_closed(automations_ready, user: User):

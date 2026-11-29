@@ -347,9 +347,14 @@ def _schedule_fields(a: Automation | None, state: dict, starter: ui.toggle) -> u
 def _playlist_field(state: dict) -> tuple[ui.element, ui.label]:
     """Returns the playlist row and its title label. The row shows the chosen playlist's title and an arrow."""
     with ui.element('div').classes('audera-picker w-full').props('role=button tabindex=0') as row:
-        title = ui.label(state['playlist'].title if state['playlist'] else 'Choose a playlist').classes('grow')
+        title = ui.label(_playlist_title(state)).classes('grow')
         ui.label('▾').classes('text-gray-500')
     return row.mark('automation-playlist'), title.mark('automation-playlist-title')
+
+
+def _playlist_title(state: dict) -> str:
+    """Returns the chosen playlist's title, or "Choose a playlist" when the user chose none."""
+    return state['playlist'].title if state['playlist'] else 'Choose a playlist'
 
 
 def _length(duration_ms: int) -> str:
@@ -358,7 +363,14 @@ def _length(duration_ms: int) -> str:
 
 
 async def _open_picker(state: dict, form: ui.column, picker: ui.column, title: ui.label) -> None:
-    """Shows the playlist picker in place of the form: one row for each playlist, then Cancel and Choose."""
+    """Shows the playlist picker in place of the form: one row for each playlist, then Cancel and Choose.
+
+    Shows "Loading playlists…" on the row during the Plex lookup, and ignores a second tap until the lookup ends.
+    """
+    if state.get('loading'):
+        return
+    state['loading'] = True
+    title.set_text('Loading playlists…')
     try:
         client = plex.PlexClient(plex_dal.get_token() or '')
         server = await asyncio.to_thread(client.server)
@@ -366,6 +378,9 @@ async def _open_picker(state: dict, form: ui.column, picker: ui.column, title: u
     except (httpx.HTTPError, LookupError):
         ui.notify('Audera could not get the playlists from Plex.', type='negative', position='top-right')
         return
+    finally:
+        state['loading'] = False
+        title.set_text(_playlist_title(state))
 
     chosen: dict = {'playlist': state['playlist']}
     rows: dict[str, ui.element] = {}
