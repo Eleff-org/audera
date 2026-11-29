@@ -40,11 +40,102 @@ ADRs in `docs/adrs/` are human decision records. Read and follow the relevant AD
 - Single quotes unless the string contains a single quote; f-strings for formatting
 - 4-space indentation, 129-character line limit
 
+## Code organization
+
+The `audera` package has four layers. A module imports only from its own layer and the layers below it.
+
+1. Front-ends: `cli/` and `ui/`.
+2. Domains: `domains/` (DSP and sources).
+3. Boundaries: `clients/` (Snapserver, CamillaDSP and Plexamp), `services/` (changes to the host) and `dal/` (stored state).
+4. Leaves: `models/`, `errors.py`, `io.py` and `settings.py`.
+
+- Put a rule that the CLI and the UI both follow in one function, in the domain that owns the state, and call that function from both. Put a derived condition in one function, and don't copy it inline.
+- Add new state as a field on the model or the DAL that owns it. Read and change the state through that module's functions.
+- Use a `Literal` or an `Enum` value for a new kind or mode, not a `bool`.
+- Write each function to do one step. Split a function longer than about 80 lines, or a module longer than about 1,000 lines, at a boundary that the code already has.
+- Add an abstraction only when it has a second caller.
+
 ## Conventions
 
 - Follow simplicity as a design goal, e.g. "the least buggy code is the code never written"
 - Pin every direct dependency in `pyproject.toml` to an exact version (`==`) that matches `uv.lock`; a bump changes both files
-- Work in comprehensive increments that incl. code, tests and docs changes in a single commit
+
+## Where knowledge goes
+
+Put each fact in the first of these places that can hold it:
+
+1. The code: a type, a name or a docstring.
+2. A test.
+3. This `AGENTS.md`.
+4. A tree `AGENTS.md` (`audera/`, `audera/ui/`, `tests/`, `brand/`, `website/` or `os/dietpi/`), or an ADR for a decision.
+
+Document each fact in one place, and link to that place from anywhere else. These docs hold the user-facing facts:
+
+- CLI commands and flags: `docs/dev/CLI.md`.
+- Device setup: `docs/getting-started.md`.
+- Web app features: `docs/features.md`.
+- Local development: `docs/dev/DEVELOPMENT.md`.
+- Decisions: `docs/adrs/`.
+
+## Implementation requirements
+
+Include the code, the cleanup, the tests and the docs in each change. Each commit passes the check suite: `uv run pre-commit run --all-files && uv run pytest -v`.
+
+- **Code:** the change itself.
+- **Cleanup:** in each function that you change, and in the code that you add to a module, fix each break of "Code style" and "Code organization". Don't fix the rest of the file.
+  - Put each cleanup in its own commit, before the feature commit. A cleanup doesn't change behavior, and the tests pass on it with no changes.
+  - If a cleanup changes code in another domain, or is larger than the change, open an issue for it and name the issue in the PR body.
+- **Tests:** integration tests for the *Done when* of the issue (see `tests/AGENTS.md`).
+- **Docs:** update the one place for each fact that you add or change (see "Where knowledge goes").
+
+## Plans
+
+- **Revision:** put `Revision N` at the top of the plan, and increase N for each revision.
+- **Commits:** organize the plan by commit, not by file type. Each commit includes its own code, tests and docs, passes the check suite, and can be reviewed alone. Put each cleanup in its own commit, before the feature commit.
+- **Reference note:** put this note under the title, word for word, with `{branch}` and `{commit}` filled in:
+
+  > [!NOTE]
+  > This plan was drafted against `{branch}` at `{commit}`. Code snippets are example implementations and line numbers are references only; explore the current code and write an implementation plan for your task before editing code.
+
+- **Conventions:** add a Conventions section with `file` → `symbol` pointers to the code patterns that the implementer follows, and one line of description for each.
+
+## Writing
+
+These rules apply to the text in `README.md`, `docs/`, the web app's labels and notices, and the skills.
+
+- Make Audera, a device, the user or the agent the subject of each sentence. A tab, a button, a file, a command, a gerund phrase or a page doesn't act.
+- Use plain, literal verbs. Say what happens, such as "returns an error" or "shows a notice". Don't use "refused" or another figurative verb.
+- Repeat the noun instead of "it" when the reader could lose track of the subject.
+- Write complete sentences in a calm, direct voice. Use the imperative for instructions.
+- Write for a reader who is new to Audera. Describe what the user sees and hears, with no internals or jargon.
+- Start with what a thing is and what to do with it, then explain how. Use numbered steps for setup.
+- Put one idea in each paragraph. Split a dense paragraph into a list.
+- Document each fact in one place (see "Where knowledge goes").
+- Use the glossary terms exactly. When you cite an error or a notice, copy its exact text.
+
+## Glossary
+
+Use these terms in prose. Names in the code follow Snapcast and CamillaDSP, such as `client`, `stream_id` and `preamp_db`.
+
+| Use | Meaning | Never |
+|---|---|---|
+| **Streamer** | The one device per household that hosts the web app and the sources, and also plays audio as a player. | hub, server, controller |
+| **Player** | A device that plays audio in one room. A Snapcast client in the code. | client (in prose), speaker, node |
+| **web app** | The Streamer's local site at `audera.local`, with the Players, Sources and Settings tabs and the DSP page. | web UI, frontend, admin panel |
+| **provision** (v.) | Install Audera on a device with `os/dietpi/setup/provision.sh`. | flash (that is for the SD card), deploy |
+| **Wi-Fi Setup** | The steps that join a provisioned device to the home Wi-Fi, from the device's own setup network. | onboarding |
+| **setup network** | The Wi-Fi network that a device opens for Wi-Fi Setup, named after `--hostname` or `audera-<id>`. | AP, access point (in prose) |
+| **source** | An input that the user turns on in the Sources tab: `AirPlay 2`, `Spotify Connect` or `Plexamp` (see `audera/AGENTS.md`). | input, service, integration |
+| **stream** | The Snapcast audio that a group listens to. Each enabled source has one stream. | channel, source (for this meaning) |
+| **group** | Players that play the same stream in sync. | zone |
+| **now playing** | What Plexamp plays now (`models.Stream`). Not a Snapcast stream. | stream (for this meaning) |
+| **latency** | A player's delay in ms, which the user sets to keep the player in sync with the others. | lag, offset (alone) |
+| **reference balance** | A saved snapshot of each player's volume, which the user can restore. | volume preset |
+| **DSP** | A player's parametric EQ, on the DSP page. Audera compiles it into a CamillaDSP pipeline. | EQ settings, filter chain |
+| **band** | One parametric-EQ filter in a player's DSP. | filter (alone), biquad (in prose) |
+| **preset** | A named set of bands that the user can add to any player's DSP. | profile, template |
+| **pre-amp** | The gain in dB before the bands. Audera sets it from the bands, so that the response never clips. | preamp, gain (alone) |
+| **feature option** | One of the two or three UX choices for a feature on the Settings tab (ADR 004). | feature flag (in prose), experiment |
 
 ## Commits & PRs
 
@@ -62,3 +153,12 @@ The repository allows squash merges only. GitHub merges each PR into `main` as o
   - Say what changed and why. Don't copy the list of branch commits into the body.
   - If you push commits that change the result, update the body with `gh pr edit <n> --body-file <file>`.
 - **Merge:** Run `gh pr merge <n> --squash`. GitHub doesn't allow merge commits or rebase merges here.
+
+## Entire
+
+<!-- entire-agent:begin -->
+Read .entire/agent-guide.md for this repository's workflow, source inspection, and verification guidance.
+@.entire/agent-guide.md
+<!-- entire-agent:end -->
+
+Agents do not record memories: `entire brain remember` and `entire brain distill` are denied in the local, untracked `.claude/settings.json`, and the same file sets `ENTIRE_BRAIN_NO_EGRESS=1`. To find earlier sessions, run `entire search "<question>" --compact`.

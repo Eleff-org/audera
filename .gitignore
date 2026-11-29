@@ -7,6 +7,8 @@ plans
 audera.egg-info
 testing*.py
 .env
-.claude
+# Track only the project skills in .claude/
+/.claude/*
+!/.claude/skills/
 tmp
 *.log

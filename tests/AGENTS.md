@@ -36,3 +36,10 @@ uv run pytest tests/clients/ -v  # requires Docker
 uv run pytest -v                 # everything except the systemd lane
 uv run pytest -m systemd -v      # real systemd in a privileged container (Docker)
 ```
+
+## Tests that fail at random
+
+Find and remove the cause of a test that fails at random. Don't add a retry or a longer timeout.
+
+- First, look for the test in the failed runs on `main`: run `gh run list --status failure`, then `gh run view <id> --log-failed`. If the test also fails on `main`, your change didn't cause the failure. Fix the test anyway, or open an issue for it.
+- Show that the fix works: the test fails without the fix and passes with it.
