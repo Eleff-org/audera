@@ -39,6 +39,11 @@ def create_pin() -> tuple[int, str]:
     return data['id'], data['code']
 
 
+def auth_url(code: str) -> str:
+    """Returns the app.plex.tv page where the user signs in to Plex and approves the PIN `code`."""
+    return f'https://app.plex.tv/auth/#!?clientID={CLIENT_ID}&code={code}&context%5Bdevice%5D%5Bproduct%5D={audera.NAME}'
+
+
 def poll_pin(pin_id: int) -> Optional[str]:
     """Returns the Plex account token after the user signs in, or `None` before."""
     resp = httpx.get(

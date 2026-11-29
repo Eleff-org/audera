@@ -3,7 +3,7 @@
 from dotenv import load_dotenv
 from nicegui import Client, app, context, ui
 
-from audera.ui.streamer.pages import dsp, index
+from audera.ui.streamer.pages import automations, dsp, index
 from audera.ui.streamer.pages._clients import _load_settings
 
 load_dotenv()
@@ -50,6 +50,7 @@ class Page:
 
         ui.page('/')(_index)
         ui.page('/player/{player_id}/dsp')(_dsp)
+        ui.page('/automations')(_automations)
 
     async def index(self) -> None:
         """Renders the main dashboard page."""
@@ -58,6 +59,10 @@ class Page:
     async def dsp(self, player_id: str) -> None:
         """Renders the full-page parametric-EQ editor for a single player."""
         await dsp.render(self, player_id)
+
+    async def automations(self) -> None:
+        """Renders the Automations page, under Settings."""
+        await automations.render(self)
 
     # The refreshable tabs stay `@ui.refreshable` *methods* so each `Page` instance keys
     # its own refresh targets (NiceGUI filters targets by `instance`); their bodies live in
@@ -73,6 +78,10 @@ class Page:
     @ui.refreshable
     def _build_settings_tab(self) -> None:
         index.build_settings_tab(self)
+
+    @ui.refreshable
+    def _build_automations_page(self) -> None:
+        automations.build(self)
 
 
 def current() -> Page:
@@ -102,3 +111,13 @@ async def _dsp(player_id: str) -> None:
     _registry[client.id] = page
     client.on_disconnect(lambda: _registry.pop(client.id, None))
     await page.dsp(player_id)
+
+
+async def _automations() -> None:
+    """The `/automations` route. One `Page` per client, published for `current()`."""
+    page = Page()
+    app.storage.client['page'] = page
+    client = context.client
+    _registry[client.id] = page
+    client.on_disconnect(lambda: _registry.pop(client.id, None))
+    await page.automations()

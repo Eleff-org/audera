@@ -216,11 +216,7 @@ def _build_claim_flow(page: 'Page') -> None:
             connect_btn.enable()
             return
 
-        auth_url = (
-            f'https://app.plex.tv/auth/#!?clientID={plex.CLIENT_ID}'
-            f'&code={pin_code}'
-            f'&context%5Bdevice%5D%5Bproduct%5D={audera.NAME}'
-        )
+        auth_url = plex.auth_url(pin_code)
         ui.navigate.to(auth_url, new_tab=True)
         status_label.set_text('Waiting for Plex authorization…')
         auth_link.props(f'href="{auth_url}"')

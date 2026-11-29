@@ -1,17 +1,19 @@
 """Audera app index"""
 
 import asyncio
+import datetime
 import time
 from typing import TYPE_CHECKING, Callable, NamedTuple
 
 from nicegui import ui
 
 import audera
+from audera.dal import automations as automations_dal
 from audera.dal import balance as balance_dal
 from audera.dal import settings as settings_dal
 from audera.dal import sources as sources_dal
 from audera.dal import volume as volume_dal
-from audera.domains import household
+from audera.domains import automations, household
 from audera.domains.sources import CATALOG, SourceDefinition, default_source, toggle
 from audera.errors import CommandError
 from audera.models.balance import ReferenceBalance
@@ -77,6 +79,8 @@ def _close_dialog(page: 'Page') -> None:
         page._build_settings_tab.refresh()
     if 'players' in tabs:
         page._build_players_tab.refresh()
+    if 'automations' in tabs:
+        page._build_automations_page.refresh()
 
 
 async def render(page: 'Page') -> None:
@@ -414,6 +418,10 @@ async def _toggle_source(page: 'Page', source: SourceDefinition, enable: bool) -
         page._build_sources_tab.refresh()
         return
 
+    if source.id == _plex.SOURCE_ID and not await _turn_off_automations(page):
+        page._build_sources_tab.refresh()
+        return
+
     players = await asyncio.to_thread(_attached_players, page, source.id)
     if not players:
         await _disable_source(page, source, None)
@@ -424,6 +432,34 @@ async def _toggle_source(page: 'Page', source: SourceDefinition, enable: bool) -
     # silently.
     status = await asyncio.to_thread(_stream_status, page)
     _open_disable_dialog(page, source, players, _remaining_ids(source.id), status)
+
+
+async def _turn_off_automations(page: 'Page') -> bool:
+    """Turns off every automation before PlexAmp turns off, after the household passcode.
+
+    Returns `False` when the user cancels or the write fails. Asks for no passcode when no
+    automation is on, or when no passcode is set.
+    """
+    if not await asyncio.to_thread(automations.any_enabled):
+        return True
+    if await asyncio.to_thread(household.has_passcode):
+        page._dialog_open = True
+        try:
+            unlocked = await components.passcode.ask(
+                'Turn off PlexAmp',
+                'Audera turns off all automations when PlexAmp turns off. Enter the household passcode.',
+                'Turn off',
+            )
+        finally:
+            _close_dialog(page)
+        if not unlocked:
+            return False
+    try:
+        await commands.get().submit(automations.turn_off_all)
+    except CommandError as exc:
+        _notify_failure('Could not turn off the automations', exc)
+        return False
+    return True
 
 
 def _enable_source_write(source: SourceDefinition) -> None:
@@ -1531,6 +1567,7 @@ def build_settings_tab(page: 'Page') -> None:
             restore.set_enabled(balance_dal.exists())
 
     _build_passcode_section(page)
+    _build_automations_row()
 
     ui.label('Features').classes('text-lg font-medium mb-2')
     for feature in features.FEATURES:
@@ -1553,6 +1590,33 @@ def _build_passcode_section(page: 'Page') -> None:
                 _status_dot('Passcode set', 'green')
                 ui.label('Passcode set').classes('text-sm text-gray-500')
         ui.button('Change' if is_set else 'Set', on_click=lambda: _open_passcode_dialog(page, is_set)).mark('set-passcode')
+
+
+def _automations_status() -> tuple[str, str | None]:
+    """Returns the Automations row's text, and its dot hue or `None` for no dot."""
+    try:
+        all_ = automations_dal.get_all()
+    except CommandError:
+        return 'Audera could not read the automations.', None
+    found = automations.next_start(all_, datetime.datetime.now())
+    if found is not None:
+        a, at = found
+        return f'{a.name} plays next, {at:%a} at {at.hour}:{at.minute:02d}', 'gray'
+    if any(a.enabled for a in all_):
+        return 'No Schedule is on', None
+    return 'No automation is on', None
+
+
+def _build_automations_row() -> None:
+    """Renders the Automations row: a status on the left, and Open on the right."""
+    ui.label('Automations').classes('text-lg font-medium mb-2')
+    text, hue = _automations_status()
+    with ui.row().classes('mb-4 w-full items-center justify-between h-9'):
+        with ui.row().classes('gap-1 items-center').mark('automations-status'):
+            if hue is not None:
+                _status_dot(text, hue)
+            ui.label(text).classes('text-sm text-gray-500')
+        ui.button('Open', on_click=lambda: ui.navigate.to('/automations')).mark('open-automations')
 
 
 def _open_passcode_dialog(page: 'Page', is_set: bool) -> None:

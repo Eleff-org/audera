@@ -8,6 +8,8 @@ One `Page` per connected client: `@ui.refreshable` keys its targets on the bound
 
 When `pages.py` outgrows a few hundred lines, split it into a `pages/` package: a thin `Page` class in `__init__.py`, one `render(page, …)` module per route, and `_`-prefixed helper modules. Route modules take `page` as an argument and import `Page` only under `TYPE_CHECKING`. `__init__.py` is a thin `run()` entry point only, with no implementation logic.
 
+A page under Settings, such as the Automations page, opens from a row on the Settings tab: a status dot and text on the left, and an Open button on the right. The page shows the DSP page's breadcrumb, with the back arrow on the right.
+
 `ui/setup` is the exception: it shares one instance and stores live `ui.element` handles on `self`, since it serves a single onboarding browser over its own access point.
 
 ## NiceGUI conventions

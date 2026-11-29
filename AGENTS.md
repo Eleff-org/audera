@@ -122,7 +122,7 @@ Use these terms in prose. Names in the code follow Snapcast and CamillaDSP, such
 |---|---|---|
 | **Streamer** | The one device per household that hosts the web app and the sources, and also plays audio as a player. | hub, server, controller |
 | **Player** | A device that plays audio in one room. A Snapcast client in the code. | client (in prose), speaker, node |
-| **web app** | The Streamer's local site at `audera.local`, with the Players, Sources and Settings tabs and the DSP page. | web UI, frontend, admin panel |
+| **web app** | The Streamer's local site at `audera.local`, with the Players, Sources and Settings tabs, the DSP page and the Automations page. | web UI, frontend, admin panel |
 | **provision** (v.) | Install Audera on a device with `os/dietpi/setup/provision.sh`. | flash (that is for the SD card), deploy |
 | **Wi-Fi Setup** | The steps that join a provisioned device to the home Wi-Fi, from the device's own setup network. | onboarding |
 | **setup network** | The Wi-Fi network that a device opens for Wi-Fi Setup, named after `--hostname` or `audera-<id>`. | AP, access point (in prose) |
@@ -136,6 +136,8 @@ Use these terms in prose. Names in the code follow Snapcast and CamillaDSP, such
 | **band** | One parametric-EQ filter in a player's DSP. | filter (alone), biquad (in prose) |
 | **preset** | A named set of bands that the user can add to any player's DSP. | profile, template |
 | **pre-amp** | The gain in dB before the bands. Audera sets it from the bands, so that the response never clips. | preamp, gain (alone) |
+| **automation** | A PlexAmp playlist that Audera plays on chosen players for a set time, with a fade in and a fade out. | schedule (for the whole thing), alarm, routine |
+| **starter** | What starts an automation: **Schedule** (days and a time) or **Manual** (the user taps Start). | trigger |
 | **household passcode** | The 4 to 8 digits that Audera asks for before anyone changes an automation (ADR 007). | PIN (in prose), password |
 | **feature option** | One of the two or three UX choices for a feature on the Settings tab (ADR 004). | feature flag (in prose), experiment |
 
