@@ -2880,6 +2880,15 @@ async def test_settings_tab_sets_the_household_passcode(audera_home, mock_snapse
     await user.should_see('Change')
 
 
+def test_clock_shows_am_and_pm():
+    assert [index.clock(datetime.time(h, m)) for h, m in [(0, 5), (6, 45), (12, 0), (18, 30)]] == [
+        '12:05 AM',
+        '6:45 AM',
+        '12:00 PM',
+        '6:30 PM',
+    ]
+
+
 async def test_settings_tab_passcode_fields_open_the_number_keypad(audera_home, mock_snapserver_empty, user: User):
     Page().load()
     await user.open('/')
@@ -2902,8 +2911,7 @@ async def test_settings_tab_rejects_a_bad_new_passcode(audera_home, mock_snapser
     await user.open('/')
     user.find('Settings').click()
     await _set_passcode(user, digits, confirm)
-    await _settled(lambda: any(e.props.get('error-message') == error for e in _elements(user, kind=ui.input)))
-    assert any(e.props.get('error-message') == error for e in _elements(user, kind=ui.input))
+    await user.should_see(error)
     assert not household.has_passcode()
 
 
@@ -2915,9 +2923,7 @@ async def test_settings_tab_changes_the_passcode_only_after_the_current_one(aude
     await user.should_see('Passcode set')
 
     await _set_passcode(user, '1111', current='0000')
-    wrong = user.find(marker='current-passcode').elements.pop()
-    await _settled(lambda: wrong.props.get('error-message') == components.passcode.WRONG_PASSCODE)
-    assert wrong.props.get('error-message') == 'The passcode is not correct.'
+    await user.should_see('The passcode is not correct.')
     assert household.check_passcode('2580')
 
     user.find(marker='current-passcode').clear().type('2580')
@@ -2983,7 +2989,7 @@ async def _unlock(user: User, digits: str = '2580') -> None:
 @pytest.mark.parametrize(
     ('state', 'message'),
     [
-        pytest.param('no-passcode', 'Set a household passcode in Settings to use automations.', id='no-passcode'),
+        pytest.param('no-passcode', 'Set a household passcode in Settings to add an automation.', id='no-passcode'),
         pytest.param('plexamp-off', 'Turn on PlexAmp in Sources to use automations.', id='plexamp-off'),
         pytest.param('no-token', 'Connect Plex, so that Audera can show your playlists.', id='no-plex-token'),
         pytest.param('empty', 'An automation plays a PlexAmp playlist', id='no-automations'),
@@ -3003,6 +3009,28 @@ async def test_automations_page_shows_an_info_callout_for_each_blocked_state(aut
         await user.should_see(marker='add-automation')
     else:
         await user.should_not_see(marker='add-automation')
+
+
+@pytest.mark.parametrize(
+    ('state', 'button', 'tab'),
+    [
+        pytest.param('no-passcode', 'Set passcode', 'Settings', id='set-passcode'),
+        pytest.param('plexamp-off', 'Go to Sources', 'Sources', id='go-to-sources'),
+    ],
+)
+async def test_automations_page_callout_button_opens_the_fix(automations_ready, user: User, state, button, tab):
+    """ "Set passcode" opens the passcode dialog on the Settings tab, and "Go to Sources" opens the Sources tab."""
+    if state == 'no-passcode':
+        household.reset_passcode()
+    else:
+        _seed_sources('AirPlay')
+    Page().load()
+    await user.open('/automations')
+    user.find(button).click()
+    await _settled(lambda: [p.value for p in _elements(user, kind=ui.tab_panels)] == [tab])
+    assert [p.value for p in _elements(user, kind=ui.tab_panels)] == [tab]
+    if state == 'no-passcode':
+        await user.should_see(marker='new-passcode')
 
 
 async def test_automations_page_connect_plex_keeps_the_token(automations_ready, monkeypatch, user: User):
@@ -3031,6 +3059,7 @@ async def test_automations_page_adds_an_automation_behind_the_passcode(automatio
     await user.should_not_see('Morning Coffee')
     user.find(marker='playlist-search').clear().type('coffee')
     user.find(marker='playlist-11').click()
+    user.find(marker='playlist-choose').click()
     await user.should_see('Morning Coffee')
     user.find(marker='automation-save').click()
 
@@ -3043,7 +3072,7 @@ async def test_automations_page_adds_an_automation_behind_the_passcode(automatio
         datetime.time(6, 45),
     )
     assert (saved.player_ids, saved.playlist.title, saved.color, saved.enabled) == (['abc123'], 'Morning Coffee', 'blue', True)
-    await user.should_see('Mon – Fri · 6:45 · 45 min')
+    await user.should_see('Mon – Fri · 6:45 AM · 45 min')
     await user.should_see('Living Room · Morning Coffee')
 
 
@@ -3052,9 +3081,7 @@ async def test_automations_page_a_wrong_passcode_keeps_the_editor_closed(automat
     await user.open('/automations')
     user.find(marker='add-automation').click()
     await _unlock(user, '0000')
-    field = user.find(marker='passcode').elements.pop()
-    await _settled(lambda: field.props.get('error-message') == 'The passcode is not correct.')
-    assert field.props.get('error-message') == 'The passcode is not correct.'
+    await user.should_see('The passcode is not correct.')
     assert _elements(user, marker='automation-name') == []
 
 
@@ -3119,6 +3146,7 @@ async def test_automations_page_save_shows_the_overlap_notice(automations_ready,
     user.find(marker='automation-playlist').click()
     await user.should_see(marker='playlist-11')
     user.find(marker='playlist-11').click()
+    user.find(marker='playlist-choose').click()
     user.find(marker='automation-save').click()
     await user.should_see('Wake up overlaps Weekend on Fri. Change the start or the days.')
     assert [a.id for a in automations_dal.get_all()] == ['weekend']
@@ -3147,7 +3175,7 @@ async def test_settings_tab_automations_row_shows_the_next_schedule_and_opens_th
     page = _page(user)
     with user:
         page._build_settings_tab.refresh()
-    await user.should_see('plays next, Sat at 8:30')
+    await user.should_see('plays next, Sat at 8:30 AM')
     user.find(marker='open-automations').click()
     await user.should_see(marker='add-automation')
 

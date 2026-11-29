@@ -83,8 +83,10 @@ def _close_dialog(page: 'Page') -> None:
         page._build_automations_page.refresh()
 
 
-async def render(page: 'Page') -> None:
-    """Renders the main dashboard page.
+async def render(page: 'Page', tab: str = _PLAYERS_TAB, passcode: str = '') -> None:
+    """Renders the main dashboard page, on `tab` (a tab name, such as "Settings").
+
+    `passcode='set'` also opens the household passcode dialog, for the Automations page's "Set passcode".
 
     The Players tab reads from the broker cache, so no async I/O is needed for the initial build.
     The broker's dirty callback drives subsequent rebuilds.
@@ -96,7 +98,7 @@ async def render(page: 'Page') -> None:
         sources_tab = ui.tab(_SOURCES_TAB)
         settings_tab = ui.tab(_SETTINGS_TAB)
 
-    with ui.tab_panels(tabs, value=players_tab).classes('w-full'):
+    with ui.tab_panels(tabs, value=tab if tab in (_SOURCES_TAB, _SETTINGS_TAB) else _PLAYERS_TAB).classes('w-full'):
         with ui.tab_panel(players_tab):
             page._build_players_tab()  # type: ignore
         with ui.tab_panel(sources_tab):
@@ -118,6 +120,8 @@ async def render(page: 'Page') -> None:
         page._build_sources_tab.refresh()
 
     tabs.on_value_change(_on_tab_change)
+    if passcode == 'set':
+        _open_passcode_dialog(page, household.has_passcode())
 
 
 def adopt_running_sources(page: 'Page') -> None:
@@ -1592,6 +1596,11 @@ def _build_passcode_section(page: 'Page') -> None:
         ui.button('Change' if is_set else 'Set', on_click=lambda: _open_passcode_dialog(page, is_set)).mark('set-passcode')
 
 
+def clock(t: datetime.time | datetime.datetime) -> str:
+    """Returns `t` as a 12-hour time with AM or PM, such as "6:45 AM"."""
+    return f'{t.hour % 12 or 12}:{t.minute:02d} {"AM" if t.hour < 12 else "PM"}'
+
+
 def _automations_status() -> tuple[str, str | None]:
     """Returns the Automations row's text, and its dot hue or `None` for no dot."""
     try:
@@ -1601,7 +1610,7 @@ def _automations_status() -> tuple[str, str | None]:
     found = automations.next_start(all_, datetime.datetime.now())
     if found is not None:
         a, at = found
-        return f'{a.name} plays next, {at:%a} at {at.hour}:{at.minute:02d}', 'gray'
+        return f'{a.name} plays next, {at:%a} at {clock(at)}', 'gray'
     if any(a.enabled for a in all_):
         return 'No Schedule is on', None
     return 'No automation is on', None
@@ -1622,27 +1631,32 @@ def _build_automations_row() -> None:
 def _open_passcode_dialog(page: 'Page', is_set: bool) -> None:
     """Opens the dialog that sets the household passcode, or changes it after the current passcode."""
     page._dialog_open = True
-    with ui.dialog() as dialog, ui.card().classes('w-96'):
-        ui.label('Household passcode').classes('font-medium text-lg')
-        ui.label('4 to 8 digits.').classes('text-sm text-gray-500')
-        current = components.passcode.field('Current passcode').mark('current-passcode') if is_set else None
-        new = components.passcode.field('New passcode').mark('new-passcode')
-        confirm = components.passcode.field('Confirm new passcode').mark('confirm-passcode')
+    with ui.dialog() as dialog, ui.card().classes('w-96 gap-0'):
+        ui.label('Household passcode').classes('text-lg font-medium mb-1')
+        instructions = (
+            'Enter the current passcode, then choose a new passcode of 4 to 8 digits.'
+            if is_set
+            else 'Choose a passcode of 4 to 8 digits.'
+        )
+        ui.label(instructions).classes('text-sm text-gray-500')
+        with ui.column().classes('w-full gap-[14px] mt-[14px]'):
+            current = components.passcode.field('Current passcode').mark('current-passcode') if is_set else None
+            new = components.passcode.field('New passcode').mark('new-passcode')
+            confirm = components.passcode.field('Confirm new passcode').mark('confirm-passcode')
+        problem = components.passcode.error().style('min-height: 0').mark('passcode-error')
 
         async def _on_save() -> None:
-            for element in (current, new, confirm):
-                if element is not None:
-                    element.props(remove='error error-message')
+            problem.set_text('')
             if current is not None and not await asyncio.to_thread(household.check_passcode, current.value):
-                current.props(f'error error-message="{components.passcode.WRONG_PASSCODE}"')
+                problem.set_text(components.passcode.WRONG_PASSCODE)
                 return
             if new.value != confirm.value:
-                confirm.props('error error-message="The passcodes do not match."')
+                problem.set_text('The passcodes do not match.')
                 return
             try:
                 await commands.get().submit(household.set_passcode, new.value)
             except ValueError:
-                new.props('error error-message="Enter 4 to 8 digits."')
+                problem.set_text('Enter 4 to 8 digits.')
                 return
             except CommandError as exc:
                 _notify_failure('Could not save the household passcode', exc)
@@ -1651,7 +1665,7 @@ def _open_passcode_dialog(page: 'Page', is_set: bool) -> None:
             dialog.close()
             page._build_settings_tab.refresh()
 
-        with ui.row().classes('justify-end w-full mt-4'):
+        with ui.row().classes('justify-end items-center w-full gap-[18px] mt-[18px]'):
             ui.button('Cancel', on_click=dialog.close).props('flat dense')
             ui.button('Save', on_click=_on_save).props('dense').mark('save-passcode')
 

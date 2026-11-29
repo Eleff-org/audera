@@ -52,9 +52,9 @@ class Page:
         ui.page('/player/{player_id}/dsp')(_dsp)
         ui.page('/automations')(_automations)
 
-    async def index(self) -> None:
-        """Renders the main dashboard page."""
-        await index.render(self)
+    async def index(self, tab: str = 'Players', passcode: str = '') -> None:
+        """Renders the main dashboard page, on `tab`."""
+        await index.render(self, tab, passcode)
 
     async def dsp(self, player_id: str) -> None:
         """Renders the full-page parametric-EQ editor for a single player."""
@@ -93,14 +93,17 @@ def current() -> Page:
     return app.storage.client['page']
 
 
-async def _index() -> None:
-    """The `/` route. One `Page` per client, published for `current()`."""
+async def _index(tab: str = 'Players', passcode: str = '') -> None:
+    """The `/` route. One `Page` per client, published for `current()`.
+
+    `?tab=Settings` opens a tab, and `&passcode=set` also opens the household passcode dialog.
+    """
     page = Page()
     app.storage.client['page'] = page
     client = context.client
     _registry[client.id] = page
     client.on_disconnect(lambda: _registry.pop(client.id, None))
-    await page.index()
+    await page.index(tab, passcode)
 
 
 async def _dsp(player_id: str) -> None:

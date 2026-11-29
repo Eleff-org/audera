@@ -4,9 +4,9 @@
 
 ## Principles
 
-1. **Monochrome.** Ink and paper only. The one non-monochrome token is `--accent-wash`, the `::selection` highlight; there is no general-purpose accent. The exceptions are the status colors (green for playing, gray for idle, red for not running, amber for a pending setup) and the blue Info callout.
+1. **Monochrome.** Ink and paper only. The one non-monochrome token is `--accent-wash`, the `::selection` highlight; there is no general-purpose accent. The exceptions are the status colors (green for playing, gray for idle, red for not running, amber for a pending setup), the blue Info callout, and the automation palette (`--auto-*`), which marks each automation's card and chip.
 2. **Precision over ornament.** Structure comes from alignment, spacing, and restraint, not decoration.
-3. **Zero border radius** (`--radius: 0`). Every element is square, except the round stream chips, the round status dots and the Info callout's rounded corners.
+3. **Zero border radius** (`--radius: 0`). Every element is square, except the round stream chips, the round status dots, the round automation color swatches and the Info callout's rounded corners.
 4. **Underline CTAs and ghost chips.** No filled or colored buttons.
 5. **Motion only where it communicates state**, via `--duration` / `--ease`.
 6. **Light theme only.** One token set, no dark-mode toggle.
