@@ -4,9 +4,12 @@ from typing import TYPE_CHECKING
 
 from nicegui import ui
 
+from audera.dal import automations as automations_dal
 from audera.dal import sources as sources_dal
 from audera.dal import volume as volume_dal
 from audera.domains.sources import CATALOG
+from audera.errors import CommandError
+from audera.models.automation import Automation
 from audera.models.settings import Settings
 from audera.ui.streamer.pages._clients import _snapserver
 
@@ -29,6 +32,14 @@ def close_dialog(page: 'Page') -> None:
         page._build_players_tab.refresh()
     if 'automations' in tabs:
         page._build_automations_page.refresh()
+
+
+def all_automations() -> list[Automation]:
+    """Returns every automation, or `[]` when Audera cannot read them, so the tab still renders."""
+    try:
+        return automations_dal.get_all()
+    except CommandError:
+        return []
 
 
 def enabled_ids() -> list[str]:

@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Callable, NamedTuple
 from nicegui import ui
 from nicegui.elements.mixins.disableable_element import DisableableElement
 
-from audera.dal import automations as automations_dal
 from audera.domains import automations, household
 from audera.domains.automations import run, timeline
 from audera.domains.sources import attachable
@@ -18,6 +17,7 @@ from audera.ui.streamer import broker, commands
 from audera.ui.streamer.pages import _plex
 from audera.ui.streamer.pages._clients import _camilladsp, _snapserver
 from audera.ui.streamer.pages._shared import (
+    all_automations,
     apply_volume,
     close_dialog,
     enabled_ids,
@@ -108,7 +108,7 @@ def _assignment(
     enabled: `list[str]`
         The enabled source ids, from `enabled_ids`.
     all_automations: `list[audera.models.automation.Automation]`
-        Every automation, from `_automations`.
+        Every automation, from `_shared.all_automations`.
     """
     stream_id = streams.get(client.group_id, '') if client.group_id else ''
 
@@ -126,14 +126,6 @@ def _assignment(
     return _Assignment(
         stream_id, destinations, siblings if client.group_id else 0, in_use_by, automations.playing(all_automations)
     )
-
-
-def _automations() -> list[Automation]:
-    """Returns every automation, or `[]` when Audera cannot read them, so the tab still renders."""
-    try:
-        return automations_dal.get_all()
-    except CommandError:
-        return []
 
 
 def _stream_caption(siblings: int) -> str:
@@ -284,8 +276,8 @@ def build_players_tab(page: 'Page') -> None:
 
     FF_GROUPING_BY_STREAM = features.flag_enabled(page.settings, features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_STREAM)
     enabled = enabled_ids()
-    all_automations = _automations()
-    assignments = {c.id: _assignment(c, clients, streams, enabled, all_automations) for c in connected_clients}
+    known = all_automations()
+    assignments = {c.id: _assignment(c, clients, streams, enabled, known) for c in connected_clients}
 
     if not FF_GROUPING_BY_STREAM:
         for client in connected_clients:
