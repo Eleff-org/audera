@@ -35,12 +35,17 @@ def _save(a: Automation, run: Run | None) -> Automation:
 
 
 def _record(a: Automation, now: datetime.datetime, snap: SnapserverClient, plexamp: PlexAmpClient) -> Run:
-    """Saves the players' streams, the PlexAmp players to mute and PlexAmp's volume, before any change."""
+    """Saves the players' streams, the players to mute and unmute and PlexAmp's volume, before any change."""
     streams = {group.id: group.stream_id for group in snap.get_groups()}
     clients = [c for c in snap.get_clients() if c.connected and c.group_id in streams]
     previous = {c.id: streams[c.group_id] for c in clients if c.id in a.player_ids}
     muted = [c.id for c in clients if c.id not in a.player_ids and streams[c.group_id] == PLEXAMP and not c.muted]
-    run = Run(started_at=now, previous_streams=previous, muted_ids=muted, previous_volume=plexamp.get_volume())
+    # shortcut: covers the Mute switch only; a chosen player at volume 0 (CamillaDSP) stays silent. Add a CamillaDSP
+    # client here if users hit it.
+    unmuted = [c.id for c in clients if c.id in a.player_ids and c.muted]
+    run = Run(
+        started_at=now, previous_streams=previous, muted_ids=muted, unmuted_ids=unmuted, previous_volume=plexamp.get_volume()
+    )
     _save(a, run)
     return run
 
@@ -59,6 +64,9 @@ def begin(
     """
     run = a.run or _record(a, now, snap, plexamp)
     _gather(run, snap)
+    for player_id in run.unmuted_ids:
+        if player_id not in run.released_ids:
+            snap.set_client_volume(player_id, 100, muted=False)
     for player_id in run.muted_ids:
         if player_id not in run.released_ids:
             snap.set_client_volume(player_id, 100, muted=True)
@@ -115,7 +123,7 @@ def end(a: Automation, snap: SnapserverClient, plexamp: PlexAmpClient) -> None:
     """Ends the run of `a`, and clears it even when a step fails.
 
     Pauses PlexAmp, sets its volume back (or to the automation's volume, when PlexAmp gave none at
-    the start), unmutes the other PlexAmp players, and moves each player
+    the start), unmutes the other PlexAmp players, mutes again the chosen players that were muted, and moves each player
     that is still in the run back to its stream, when that stream runs.
     """
     run = a.run
@@ -129,6 +137,9 @@ def end(a: Automation, snap: SnapserverClient, plexamp: PlexAmpClient) -> None:
         for player_id in run.muted_ids:
             if player_id not in run.released_ids:
                 snap.set_client_volume(player_id, 100, muted=False)
+        for player_id in run.unmuted_ids:
+            if player_id not in run.released_ids:
+                snap.set_client_volume(player_id, 100, muted=True)
         _move_back({k: v for k, v in run.previous_streams.items() if k not in run.released_ids}, snap)
     except CommandError as exc:
         logger.warning('%s ends, but Snapserver did not answer: %s', a.name, exc)

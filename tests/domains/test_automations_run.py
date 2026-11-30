@@ -179,6 +179,16 @@ def test_the_end_puts_everything_back(house):
     assert snap._group_of('bedroom') is not snap._group_of('kitchen')
 
 
+def test_a_muted_chosen_player_plays_and_is_muted_again_at_the_end(house):
+    snap, plexamp, plex = house
+    snap.muted['kitchen'] = True
+    run.tick(_at(0), snap, plexamp, plex)
+    assert snap.muted['kitchen'] is False
+
+    run.tick(_at(30), snap, plexamp, plex)
+    assert snap.muted['kitchen'] is True
+
+
 def test_a_player_stays_on_plexamp_when_its_stream_no_longer_runs(house):
     snap, plexamp, plex = house
     run.tick(_at(0), snap, plexamp, plex)

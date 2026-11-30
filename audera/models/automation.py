@@ -36,6 +36,8 @@ class Run(BaseModel):
         The stream of each player in the run at the start, by player id.
     muted_ids: `list[str]`
         The other players on PlexAmp that Audera muted at the start.
+    unmuted_ids: `list[str]`
+        The chosen players that were muted at the start. Audera unmutes them, and mutes them again at the end.
     released_ids: `list[str]`
         The players that left the run after the household passcode.
     previous_volume: `int | None`
@@ -46,6 +48,7 @@ class Run(BaseModel):
     state: RunState = 'starting'
     previous_streams: dict[str, str] = Field(default_factory=dict)
     muted_ids: list[str] = Field(default_factory=list)
+    unmuted_ids: list[str] = Field(default_factory=list)
     released_ids: list[str] = Field(default_factory=list)
     previous_volume: int | None = None
 
