@@ -235,6 +235,22 @@ class SnapserverClient:
             },
         )
 
+    def set_group_clients(self, group_id: str, client_ids: list[str]) -> dict:
+        """Makes `client_ids` the members of a Snapcast group, and returns the server status.
+
+        Snapserver moves each client that the group loses into a new group of its own, on the
+        group's stream, and deletes a group that a client leaves empty. Group ids change, so read
+        the groups again after this call.
+
+        Parameters
+        ----------
+        group_id: `str`
+            The Snapcast group identifier.
+        client_ids: `list[str]`
+            The Snapcast client identifiers that the group keeps or gets.
+        """
+        return self._call('Group.SetClients', {'id': group_id, 'clients': client_ids})
+
     def set_group_mute(self, group_id: str, muted: bool) -> dict:
         """Sets the mute state for a Snapcast group.
 

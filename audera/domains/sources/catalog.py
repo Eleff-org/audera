@@ -23,6 +23,9 @@ from typing import Iterable, Literal
 # The token every `uri` carries in place of the source id.
 _ID_PLACEHOLDER = '{id}'
 
+# The id of the PlexAmp source and stream, which automations play on.
+PLEXAMP = 'PlexAmp'
+
 
 @dataclass(frozen=True)
 class SourceDefinition:
@@ -99,7 +102,7 @@ CATALOG: tuple[SourceDefinition, ...] = (
         description='Cast from any Spotify app on the network',
     ),
     SourceDefinition(
-        id='PlexAmp',
+        id=PLEXAMP,
         label='PlexAmp',
         # `mode=create` makes Snapserver own the fifo that `asound.conf` writes into.
         uri='pipe:///tmp/snapfifo?name={id}&sampleformat=48000:16:2&mode=create',
@@ -173,3 +176,24 @@ def default_source(enabled_ids: Iterable[str]) -> str:
         if source.id in enabled:
             return source.id
     return ''
+
+
+def attachable(source_id: str, status: dict[str, str]) -> bool:
+    """Returns whether a player's group may be pointed at `source_id`.
+
+    A source is attachable when Snapserver names it and its status word is not `'disabled'`.
+    `'playing'` and `'idle'` are both attachable. Absence and Snapserver's own `'disabled'` both
+    mean its backend is not feeding the stream, and an assignment made there produces silence with
+    no error.
+
+    Fails open: a word this build does not know stays attachable, since refusing a live source
+    reads as a broken control.
+
+    Parameters
+    ----------
+    source_id: `str`
+        The source id being offered as a destination.
+    status: `dict[str, str]`
+        Snapserver's status word per stream id, from `SnapserverClient.get_stream_status`.
+    """
+    return status.get(source_id, '') not in ('', 'disabled')

@@ -1,6 +1,7 @@
 """The Automations page, under Settings: add, change, delete, turn on and turn off automations.
 
-Audera asks for the household passcode before each change (ADR 007). Nothing plays yet.
+Audera asks for the household passcode before each change (ADR 007). Start plays a Manual
+automation with no passcode; the switch stops a run, with the passcode.
 """
 
 import asyncio
@@ -17,12 +18,15 @@ from audera.dal import automations as automations_dal
 from audera.dal import plex as plex_dal
 from audera.dal import sources as sources_dal
 from audera.domains import automations, household
-from audera.errors import CommandError
+from audera.domains.automations import run, timeline
+from audera.domains.sources.catalog import PLEXAMP
+from audera.errors import CommandError, StorageError
 from audera.models.automation import COLORS, DAYS, Automation, Color, Day
 from audera.models.plex import Playlist
 from audera.ui import components
 from audera.ui.streamer import broker, commands
-from audera.ui.streamer.pages.index import _close_dialog, _notify_failure, clock
+from audera.ui.streamer.pages._clients import _plexamp, _snapserver
+from audera.ui.streamer.pages._shared import close_dialog, notify_failure
 
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
@@ -36,6 +40,7 @@ EMPTY_MESSAGE = (
 )
 
 SETTINGS_URL = '/?tab=Settings'
+READ_FAILED = 'Audera could not read the automations'
 
 _PLAY_FOR = [15, 30, 45, 60, 90, 120, 180, 240]
 _FADES = {0: 'Off', 5: '5 min', 10: '10 min', 15: '15 min'}
@@ -58,7 +63,7 @@ def days_label(days: list[Day]) -> str:
 def _when_label(a: Automation) -> str:
     if a.starter == 'manual' or a.start is None:
         return f'Manual · {a.play_min} min'
-    return f'{days_label(a.days)} · {clock(a.start)} · {a.play_min} min'
+    return f'{days_label(a.days)} · {automations.clock(a.start)} · {a.play_min} min'
 
 
 async def render(page: 'Page') -> None:
@@ -82,7 +87,7 @@ def build(page: 'Page') -> None:
         with components.callout.info(NO_PASSCODE_MESSAGE):
             _callout_button('Set passcode', f'{SETTINGS_URL}&passcode=set').mark('set-passcode-link')
         return
-    if 'PlexAmp' not in sources_dal.get_enabled():
+    if PLEXAMP not in sources_dal.get_enabled():
         with components.callout.info(PLEXAMP_OFF_MESSAGE):
             _callout_button('Go to Sources', '/?tab=Sources').mark('go-to-sources')
         return
@@ -97,7 +102,7 @@ def build(page: 'Page') -> None:
     try:
         all_ = automations_dal.get_all()
     except CommandError as exc:
-        _notify_failure('Could not read the automations', exc)
+        notify_failure('Could not read the automations', exc)
         return
     if not all_:
         components.callout.info(EMPTY_MESSAGE)
@@ -125,10 +130,20 @@ def _build_card(page: 'Page', a: Automation, players: dict[str, str]) -> None:
             with ui.row(wrap=False).classes('items-center gap-[10px] min-w-0'):
                 switch = ui.switch(value=a.enabled).props('dense').mark(f'automation-toggle-{a.id}')
                 ui.label(a.name).classes('font-medium truncate')
-            ui.button(icon='settings', on_click=lambda: _on_edit(page, a)).props(
-                f'flat dense round size=sm aria-label="Edit {a.name}"'
-            ).mark(f'automation-edit-{a.id}')
-        ui.label(_when_label(a)).classes('text-sm mt-[10px]')
+            with ui.row(wrap=False).classes('items-center gap-2 shrink-0'):
+                if a.starter == 'manual' and a.enabled and a.run is None:
+                    ui.button(icon='play_arrow', on_click=lambda: _on_start(page, a)).props(
+                        f'flat dense round size=sm aria-label="Start {a.name}"'
+                    ).mark(f'automation-start-{a.id}')
+                ui.button(icon='settings', on_click=lambda: _on_edit(page, a)).props(
+                    f'flat dense round size=sm aria-label="Edit {a.name}"'
+                ).mark(f'automation-edit-{a.id}')
+        with ui.row(wrap=False).classes('items-center justify-between w-full mt-[10px]'):
+            ui.label(_when_label(a)).classes('text-sm')
+            if a.run is not None:
+                ui.label(f'Plays until {timeline.until(a)}').classes('rounded-full px-3 py-1 text-sm shrink-0').style(
+                    f'color: var(--auto-{a.color}); background: var(--auto-{a.color}-wash)'
+                ).mark(f'automation-until-{a.id}')
         names = ', '.join(players.get(player_id, 'Unknown player') for player_id in a.player_ids)
         ui.label(f'{names} · {a.playlist.title}').classes('text-sm text-gray-500 mt-1')
 
@@ -144,13 +159,28 @@ def _build_card(page: 'Page', a: Automation, players: dict[str, str]) -> None:
     switch.on_value_change(_on_switch)
 
 
+async def _on_start(page: 'Page', a: Automation) -> None:
+    """Starts the Manual automation `a`, with no passcode, or shows why Audera cannot start it."""
+    plex_client = plex.PlexClient(await asyncio.to_thread(plex_dal.get_token) or '')
+    clients = (_snapserver(page.settings), _plexamp(page.settings), plex_client)
+    try:
+        await commands.get().submit(run.start, a.id, datetime.datetime.now(), *clients)
+    except ValueError as exc:
+        ui.notify(str(exc), type='negative', position='top-right')
+        return
+    except (CommandError, httpx.HTTPError, LookupError) as exc:
+        notify_failure(f'Audera could not start {a.name}', exc)
+        return
+    page._build_automations_page.refresh()
+
+
 async def _unlock(page: 'Page', title: str) -> bool:
     """Asks for the passcode while the page holds its refreshes."""
     page._dialog_open = True
     try:
         return await components.passcode.ask(title)
     finally:
-        _close_dialog(page)
+        close_dialog(page)
 
 
 async def _save(page: 'Page', a: Automation) -> bool:
@@ -159,14 +189,12 @@ async def _save(page: 'Page', a: Automation) -> bool:
     Does not refresh the page, so that an open editor keeps its entries under the notice.
     """
     try:
-        others = await asyncio.to_thread(automations_dal.get_all)
-        automations.validate(a, others)
-        await commands.get().submit(automations_dal.save, a)
+        await commands.get().submit(automations.save, a)
     except ValueError as exc:
         ui.notify(str(exc), type='negative', position='top-right')
         return False
     except CommandError as exc:
-        _notify_failure('Could not save the automation', exc)
+        notify_failure('Could not save the automation', exc)
         return False
     return True
 
@@ -179,9 +207,16 @@ async def _on_edit(page: 'Page', a: Automation | None) -> None:
 
 
 def _open_editor(page: 'Page', a: Automation | None) -> None:
-    """Opens the editor dialog. Save, Delete and Cancel close it. The playlist picker opens in the same dialog."""
+    """Opens the editor dialog. Save, Delete and Cancel close it. The playlist picker opens in the same dialog.
+
+    Shows a notice, and opens no editor, when Audera cannot read the automations.
+    """
+    try:
+        all_ = automations_dal.get_all()
+    except StorageError as exc:
+        notify_failure(READ_FAILED, exc)
+        return
     page._dialog_open = True
-    all_ = automations_dal.get_all()
     others = [other for other in all_ if a is None or other.id != a.id]
     state: dict = {
         'color': a.color if a else automations.next_color(all_),
@@ -262,16 +297,19 @@ def _open_editor(page: 'Page', a: Automation | None) -> None:
         async def _on_delete() -> None:
             assert a is not None
             try:
-                await commands.get().submit(automations_dal.delete, a.id)
+                await commands.get().submit(automations.delete, a.id)
+            except ValueError as exc:
+                ui.notify(str(exc), type='negative', position='top-right')
+                return
             except CommandError as exc:
-                _notify_failure('Could not delete the automation', exc)
+                notify_failure('Could not delete the automation', exc)
                 return
             _close_editor()
 
         def _close_editor() -> None:
             # The refresh deletes the dialog before its 'hide' event arrives, so clear the hold here.
             dialog.close()
-            _close_dialog(page)
+            close_dialog(page)
             page._build_automations_page.refresh()
 
         with actions:
@@ -281,7 +319,7 @@ def _open_editor(page: 'Page', a: Automation | None) -> None:
             ui.button('Cancel', on_click=dialog.close).props('flat dense')
             ui.button('Save', on_click=_on_save).props('dense').mark('automation-save')
 
-    dialog.on('hide', lambda: _close_dialog(page))
+    dialog.on('hide', lambda: close_dialog(page))
     dialog.open()
 
 
@@ -452,7 +490,7 @@ async def _on_connect_plex(page: 'Page', button: ui.button, link: ui.link) -> No
             try:
                 await commands.get().submit(plex_dal.save_token, token)
             except CommandError as exc:
-                _notify_failure('Could not save the Plex token', exc)
+                notify_failure('Could not save the Plex token', exc)
                 break
             page._build_automations_page.refresh()
             return

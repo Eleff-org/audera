@@ -16,11 +16,14 @@ class PlexServer(BaseModel):
         The base URL of the connection that answered.
     access_token: `str`
         The server's own token. A shared server rejects the account token.
+    machine_id: `str`
+        The server's Plex machine identifier, which PlexAmp needs to play from the server.
     """
 
     name: str
     uri: str
     access_token: str
+    machine_id: str = ''
 
 
 class Playlist(BaseModel):
@@ -42,3 +45,18 @@ class Playlist(BaseModel):
     title: str
     tracks: int = 0
     duration_ms: int = 0
+
+
+class PlayQueue(BaseModel):
+    """A Plex play queue, which PlexAmp plays from.
+
+    Attributes
+    ----------
+    id: `int`
+        The play queue's id.
+    first_key: `str`
+        The key of the queue's first track, such as "/library/metadata/200896".
+    """
+
+    id: int
+    first_key: str

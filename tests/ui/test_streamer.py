@@ -31,9 +31,10 @@ from audera.dal import settings as settings_dal
 from audera.dal import sources as sources_dal
 from audera.dal import volume as volume_dal
 from audera.domains import household
+from audera.domains.automations import run
 from audera.domains.sources import CATALOG, SourceDefinition, default_source
 from audera.errors import ServiceError, Unreachable
-from audera.models.automation import Automation
+from audera.models.automation import Automation, Run
 from audera.models.balance import ReferenceBalance
 from audera.models.dsp import Band, DSPConfig, Preset
 from audera.models.player import Group, Player
@@ -42,7 +43,7 @@ from audera.models.settings import Settings
 from audera.services import system
 from audera.ui import components, features
 from audera.ui.streamer import broker, commands
-from audera.ui.streamer.pages import Page, current, index
+from audera.ui.streamer.pages import Page, _shared, current, players, sources
 from audera.ui.streamer.pages import dsp as dsp_page
 from audera.ui.streamer.pages.dsp import _band_summary
 
@@ -568,7 +569,7 @@ def stub_systemctl(monkeypatch):
     the seam is replaced with a no-op that reports success. Patched at `audera.services.system`,
     which keeps the gate out of the path without patching `platform.NAME` or `subprocess`.
     `system.is_active` is left alone, since PlexAmp's state comes from
-    `streamer_plex._plexamp_state`, the level `index._SETUP_FLOWS` captured at import time.
+    `streamer_plex._plexamp_state`, the level `sources._SETUP_FLOWS` captured at import time.
 
     Everything either side of the seam runs for real, so the enabled set these tests read back and
     the conf bytes they read off disk are the ones the page produced. What the seam's argv does is
@@ -578,7 +579,7 @@ def stub_systemctl(monkeypatch):
     otherwise spend the readiness budget waiting on a `mock_stream_status` that stays empty. The
     wait's own behaviour is asserted by the tests that re-patch it.
     """
-    monkeypatch.setattr(index, '_READY_TIMEOUT', 0.0)
+    monkeypatch.setattr(sources, '_READY_TIMEOUT', 0.0)
 
     def _systemctl(*args: str, check: bool = True) -> subprocess.CompletedProcess:
         return subprocess.CompletedProcess(['systemctl', *args], 0, '', '')
@@ -815,7 +816,7 @@ async def test_sources_tab_chip_ladder(
 def test_plex_records_its_completion_against_the_catalogued_source():
     """The id the claim flow records under is the id the card reads back.
 
-    `_plex` states the id and `index._setup_state` keys on `source.id`, so a mismatch records a
+    `_plex` states the id and `sources._setup_state` keys on `source.id`, so a mismatch records a
     completion nothing reads and re-offers the claim forever. `setup='plex_claim'` ties the flow
     to the entry, so it is read from there rather than restated.
     """
@@ -1099,7 +1100,7 @@ async def test_sources_tab_last_enabled_source_cannot_be_switched_off(
     assert not switch.enabled
     # Scoped to the switch, since each status dot also carries a tooltip.
     tooltips = [t.text for t in _elements(user, kind=ui.tooltip) if t.props.get('target') == f'#{switch.html_id}']
-    assert tooltips == [index._LAST_SOURCE_MESSAGE]
+    assert tooltips == [sources._LAST_SOURCE_MESSAGE]
 
 
 async def test_sources_tab_uncatalogued_id_does_not_count_toward_the_guard(
@@ -1126,7 +1127,7 @@ async def test_sources_tab_disabling_a_stale_last_source_never_renders_a_conf(
     # `render_snapserver()`'s `ValueError`.
     _seed_sources('AirPlay')
     user.find(marker='source-toggle-AirPlay').click()
-    await user.should_see(index._LAST_SOURCE_MESSAGE)
+    await user.should_see(sources._LAST_SOURCE_MESSAGE)
     assert sources_dal.get_enabled() == ['AirPlay']
     assert not snapserver_conf.exists()
 
@@ -1151,8 +1152,8 @@ async def test_sources_tab_enable_waits_for_snapserver_before_repainting_the_chi
     """`systemctl restart` returns once systemd has forked snapserver, before it is serving."""
     _seed_sources('AirPlay')
 
-    monkeypatch.setattr(index, '_READY_TIMEOUT', 5.0)
-    monkeypatch.setattr(index, '_READY_INTERVAL', 0.01)
+    monkeypatch.setattr(sources, '_READY_TIMEOUT', 5.0)
+    monkeypatch.setattr(sources, '_READY_INTERVAL', 0.01)
 
     Page().load()
     await user.open('/')
@@ -1213,13 +1214,13 @@ async def test_sources_tab_activation_repaints_nothing_during_a_claim(
     audera_home, mock_snapserver_empty, monkeypatch, user: User
 ):
     reads: list[int] = []
-    original = index._stream_status
+    original = sources._stream_status
 
     def _counting_stream_status(page):
         reads.append(1)
         return original(page)
 
-    monkeypatch.setattr(index, '_stream_status', _counting_stream_status)
+    monkeypatch.setattr(sources, '_stream_status', _counting_stream_status)
     _seed_sources('AirPlay')
     Page().load()
     await user.open('/')
@@ -1454,7 +1455,7 @@ async def test_sources_tab_toggle_warns_that_playback_is_interrupted(
     await user.open('/')
     user.find('Sources').click()
     user.find(marker=f'source-toggle-{source_id}').click()
-    await user.should_see(index._INTERRUPTION_MESSAGE)
+    await user.should_see(sources._INTERRUPTION_MESSAGE)
 
 
 # --- Players tab: stream assignment ------------------------------------------------------
@@ -1567,7 +1568,7 @@ async def test_players_tab_chip_tint_tracks_the_status(
     chip = _stream_chip(user, 'abc123')
     assert f'text-{hue}-500' in chip._classes
     assert f'bg-{hue}-500/10' in chip._classes
-    assert index._stream_state('Spotify', mock_stream_status)[1] == hue
+    assert _shared.stream_state('Spotify', mock_stream_status)[1] == hue
     # No Quasar colour on the same element. `ui.button`'s default `'primary'` renders as
     # `text-primary` at equal specificity, wins on stylesheet order, and leaves the chip
     # grey-navy on a coloured ground.
@@ -1597,7 +1598,7 @@ async def test_players_tab_chip_is_disabled_without_a_group(
     # is an RPC with no target either way.
     assert not _stream_chip(user, 'abc123').enabled
     assert _stream_value(user, 'abc123') == 'Unassigned'
-    assert index._NO_GROUP_MESSAGE in [tooltip.text for tooltip in _elements(user, kind=ui.tooltip)]
+    assert players._NO_GROUP_MESSAGE in [tooltip.text for tooltip in _elements(user, kind=ui.tooltip)]
 
 
 async def test_players_tab_chip_is_disabled_without_a_running_destination(
@@ -1610,7 +1611,7 @@ async def test_players_tab_chip_is_disabled_without_a_running_destination(
     # Both triggers refuse on the same two grounds, via `_move_refusal`, so the chip is disabled
     # wherever the by-stream button would be.
     assert not _stream_chip(user, 'abc123').enabled
-    assert index._NO_DESTINATION_MESSAGE in [tooltip.text for tooltip in _elements(user, kind=ui.tooltip)]
+    assert players._NO_DESTINATION_MESSAGE in [tooltip.text for tooltip in _elements(user, kind=ui.tooltip)]
 
 
 async def test_players_tab_unreachable_groups_still_offer_the_enabled_set(
@@ -1834,7 +1835,7 @@ async def test_players_tab_by_stream_headers_follow_catalog_order(
     await user.open('/')
     # `_enabled_ids` returns catalog order rather than toggle order, and the sections inherit it
     # through the dict `_sections` seeds from it.
-    assert _headers(user) == [f'stream-header-{id}' for id in index._enabled_ids()]
+    assert _headers(user) == [f'stream-header-{id}' for id in _shared.enabled_ids()]
 
 
 async def test_players_tab_by_stream_shows_empty_streams(
@@ -2005,7 +2006,7 @@ async def test_players_tab_by_stream_move_button_is_disabled_without_a_group(
     await user.open('/')
     button = _only(user, ui.button, 'player-move-abc123')
     assert not button.enabled
-    assert index._NO_GROUP_MESSAGE in [tooltip.text for tooltip in _elements(user, kind=ui.tooltip)]
+    assert players._NO_GROUP_MESSAGE in [tooltip.text for tooltip in _elements(user, kind=ui.tooltip)]
 
 
 async def test_players_tab_by_stream_move_button_is_disabled_without_a_running_destination(
@@ -2020,7 +2021,7 @@ async def test_players_tab_by_stream_move_button_is_disabled_without_a_running_d
     # requiring the menu to be opened.
     button = _only(user, ui.button, 'player-move-abc123')
     assert not button.enabled
-    assert index._NO_DESTINATION_MESSAGE in [tooltip.text for tooltip in _elements(user, kind=ui.tooltip)]
+    assert players._NO_DESTINATION_MESSAGE in [tooltip.text for tooltip in _elements(user, kind=ui.tooltip)]
 
 
 async def test_players_tab_by_stream_minimized_card_keeps_a_disabled_move_button(
@@ -2044,7 +2045,7 @@ async def test_players_tab_by_stream_menu_names_the_blast_radius(
     await user.open('/')
     # The same caption as the by-player select, from the same helper, so the wording cannot
     # drift between the two layouts.
-    await user.should_see(index._stream_caption(1))
+    await user.should_see(players._stream_caption(1))
 
 
 async def test_players_tab_by_stream_reads_stream_status_from_hub(
@@ -2197,6 +2198,30 @@ async def test_settings_tab_restore_applies_to_connected_players_and_skips_the_r
     assert applied == [('abc123', 100, False)]
     assert mock_camilladsp.get('set_percent_volume') == 30
     assert volume_dal.get('abc123') == 30
+
+
+async def test_settings_tab_restore_skips_the_players_in_use(
+    audera_home, mock_snapserver_two_players, mock_camilladsp, monkeypatch, user: User
+):
+    """`def456` is muted by a playing automation, so Restore leaves its volume as it is."""
+    balance_dal.save(ReferenceBalance(volumes={'abc123': 30, 'def456': 40}))
+    automations_dal.save(_playing().model_copy(update={'run': Run(started_at=datetime.datetime.now(), muted_ids=['def456'])}))
+    before = volume_dal.get('def456')
+
+    applied: list[tuple[str, int, bool]] = []
+
+    def _set_client_volume(self, client_id: str, percent: int, muted: bool = False):
+        applied.append((client_id, percent, muted))
+
+    monkeypatch.setattr(SnapserverClient, 'set_client_volume', _set_client_volume)
+
+    Page().load()
+    await user.open('/')
+    user.find('Settings').click()
+    user.find(marker='restore-reference').click()
+    await user.should_see('Restored balance for 1 player')
+    assert applied == [('abc123', 100, False)]
+    assert volume_dal.get('def456') == before
 
 
 async def test_settings_tab_indicator_lights_when_players_match_the_reference(
@@ -2882,15 +2907,6 @@ async def test_settings_tab_sets_the_household_passcode(audera_home, mock_snapse
     await user.should_see('Change')
 
 
-def test_clock_shows_am_and_pm():
-    assert [index.clock(datetime.time(h, m)) for h, m in [(0, 5), (6, 45), (12, 0), (18, 30)]] == [
-        '12:05 AM',
-        '6:45 AM',
-        '12:00 PM',
-        '6:30 PM',
-    ]
-
-
 async def test_settings_tab_passcode_fields_open_the_number_keypad(audera_home, mock_snapserver_empty, user: User):
     Page().load()
     await user.open('/')
@@ -3328,3 +3344,182 @@ async def test_sources_tab_turning_off_plexamp_asks_for_the_passcode_and_turns_o
     await _settled(lambda: 'PlexAmp' not in sources_dal.get_enabled())
     assert not any(a.enabled for a in automations_dal.get_all())
     assert 'PlexAmp' not in sources_dal.get_enabled()
+
+
+def _corrupt_automations() -> None:
+    with open(os.path.join(automations_dal.PATH, automations_dal.FILE_NAME), 'w') as f:
+        f.write('{"automations": [')
+
+
+async def test_automations_page_editor_shows_a_notice_when_audera_cannot_read_the_automations(automations_ready, user: User):
+    """#112: the editor shows a notice and does not open, and the page does not hold its refreshes."""
+    Page().load()
+    await user.open('/automations')
+    user.find(marker='add-automation').click()
+    _corrupt_automations()
+    await _unlock(user)
+    await user.should_see('Audera could not read the automations')
+    assert _elements(user, marker='automation-name') == []
+    assert _page(user)._dialog_open is False
+
+
+async def test_sources_tab_turns_off_plexamp_when_audera_cannot_read_the_automations(
+    automations_ready, mock_stream_status, stub_systemctl, snapserver_conf, user: User
+):
+    """#112: Audera shows a notice, asks for the passcode, and then turns off PlexAmp."""
+    _corrupt_automations()
+    Page().load()
+    await user.open('/')
+    user.find('Sources').click()
+    user.find(marker='source-toggle-PlexAmp').click()
+    await user.should_see('Audera could not read the automations')
+    await _unlock(user)
+    await _settled(lambda: 'PlexAmp' not in sources_dal.get_enabled())
+    assert 'PlexAmp' not in sources_dal.get_enabled()
+
+
+def _playing(**update) -> Automation:
+    """Wake up, which plays from 6:45 AM until 7:30 AM on Living Room."""
+    started = datetime.datetime.combine(datetime.date.today(), datetime.time(6, 45))
+    playing_run = Run(started_at=started, state='playing', previous_streams={'abc123': 'Spotify'})
+    return _wake_up(run=playing_run, **update)
+
+
+async def test_automations_page_start_plays_a_manual_automation(automations_ready, monkeypatch, user: User):
+    """Start asks for no passcode, and the card then shows when the run ends."""
+    automations_dal.save(_wake_up(starter='manual', days=[], start=None))
+
+    def _start(automation_id, now, snap, plexamp, plex):
+        (a,) = automations_dal.get_all()
+        automations_dal.save(a.model_copy(update={'run': Run(started_at=now.replace(hour=6, minute=45))}))
+
+    monkeypatch.setattr(run, 'start', _start)
+    Page().load()
+    await user.open('/automations')
+    user.find(marker='automation-start-wake').click()
+    await user.should_see('Plays until 7:30 AM')
+    await user.should_not_see(marker='automation-start-wake')
+    assert _elements(user, marker='passcode') == []
+
+
+async def test_automations_page_start_shows_the_notice_when_another_automation_plays(automations_ready, user: User):
+    automations_dal.save(_playing())
+    automations_dal.save(_wake_up(id='wind', name='Wind down', starter='manual', days=[], start=None))
+    Page().load()
+    await user.open('/automations')
+    await user.should_see('Plays until 7:30 AM')
+    user.find(marker='automation-start-wind').click()
+    await user.should_see('Wake up plays until 7:30 AM. Start Wind down after Wake up ends.')
+    assert automations_dal.get_all()[1].run is None
+
+
+async def test_automations_page_edit_keeps_the_run(automations_ready, user: User):
+    """A change to an automation that plays keeps it playing, so that its end puts the players back."""
+    automations_dal.save(_playing())
+    Page().load()
+    await user.open('/automations')
+    user.find(marker='automation-edit-wake').click()
+    await _unlock(user)
+    await user.should_see(marker='automation-name')
+    user.find(marker='automation-name').clear().type('Morning')
+    user.find(marker='automation-save').click()
+    await _settled(lambda: automations_dal.get_all()[0].name == 'Morning')
+    assert automations_dal.get_all()[0].run is not None
+
+
+async def test_automations_page_delete_shows_a_notice_while_the_automation_plays(automations_ready, user: User):
+    automations_dal.save(_playing())
+    Page().load()
+    await user.open('/automations')
+    user.find(marker='automation-edit-wake').click()
+    await _unlock(user)
+    await user.should_see(marker='automation-delete')
+    user.find(marker='automation-delete').click()
+    await user.should_see('Wake up is playing. Turn off Wake up, then delete it.')
+    assert len(automations_dal.get_all()) == 1
+
+
+async def test_settings_tab_automations_row_shows_the_automation_that_plays(automations_ready, monkeypatch, user: User):
+    """#113: the start and the end of a run refresh the row on every page, through the automations observer."""
+    monkeypatch.setattr(streamer, '_loop', asyncio.get_running_loop())
+    monkeypatch.setattr(automations_dal, '_observers', [streamer._on_automations_changed])
+    automations_dal.save(_wake_up(days=['sat'], start=datetime.time(8, 30), name='Weekend'))
+    Page().load()
+    await user.open('/')
+    user.find('Settings').click()
+    await user.should_see('Weekend plays next')
+    await commands.get().submit(automations_dal.save, _playing())
+    await user.should_see('Wake up is playing')
+    await commands.get().submit(automations_dal.save, _wake_up())
+    await user.should_see('Wake up plays next')
+
+
+@pytest.fixture
+def living_room_in_use(automations_ready, mock_stream_status, monkeypatch):
+    """Living Room plays Wake up on PlexAmp, and Kitchen listens to AirPlay."""
+    groups = [
+        Group(id='g1', name='', client_ids=['abc123'], stream_id='PlexAmp'),
+        Group(id='g2', name='', client_ids=['def456'], stream_id='AirPlay'),
+    ]
+    _mock_groups(monkeypatch, _two_clients('g1', 'g2'), groups, stream_status=mock_stream_status)
+    _live(mock_stream_status, 'AirPlay', 'PlexAmp')
+    automations_dal.save(_playing())
+
+
+def _released() -> list[str]:
+    wake = automations_dal.get_all()[0].run
+    assert wake is not None
+    return wake.released_ids
+
+
+def _enabled(user: User, marker: str) -> bool:
+    return _only(user, ui.button, marker).enabled
+
+
+async def test_players_tab_by_stream_shows_the_automation_chip_and_disables_the_player_in_use(living_room_in_use, user: User):
+    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_STREAM)
+    Page().load()
+    await user.open('/')
+    await user.should_see('Wake up until 7:30 AM')
+    assert _elements(user, marker='stream-automation-PlexAmp')
+    for control in ('player-dsp', 'player-settings', 'player-move'):
+        assert not _enabled(user, f'{control}-abc123')
+        assert _enabled(user, f'{control}-def456')
+    assert not _only(user, ui.slider, 'player-volume-abc123').enabled
+
+
+async def test_players_tab_by_player_keeps_the_stream_chip_disabled_beside_the_automation_chip(living_room_in_use, user: User):
+    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
+    Page().load()
+    await user.open('/')
+    await user.should_see(marker='player-automation-abc123')
+    assert not _enabled(user, 'player-stream-abc123')
+    assert _enabled(user, 'player-automation-abc123')
+    assert _elements(user, marker='player-automation-def456') == []
+
+
+async def test_players_tab_move_menu_greys_plexamp_in_use(living_room_in_use, user: User):
+    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
+    Page().load()
+    await user.open('/')
+    user.find(marker='player-stream-def456').click()
+    await user.should_see(marker='player-move-status-def456-PlexAmp')
+    assert _only(user, ui.label, 'player-move-status-def456-PlexAmp').text == 'in use by Wake up'
+    assert not _only(user, ui.menu_item, 'player-move-def456-PlexAmp').enabled
+
+
+@pytest.mark.parametrize('digits', ['0000', '2580'])
+async def test_players_tab_automation_chip_lets_a_player_leave_after_the_passcode(living_room_in_use, user: User, digits):
+    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
+    Page().load()
+    await user.open('/')
+    user.find(marker='player-automation-abc123').click()
+    await user.should_see('Wake up plays on Living Room until 7:30 AM. Enter the household passcode to change Living Room.')
+    await _unlock(user, digits)
+    if digits == '0000':
+        await user.should_see('The passcode is not correct.')
+        assert _released() == []
+        return
+    await _settled(lambda: _released() == ['abc123'])
+    await user.should_not_see(marker='player-automation-abc123')
+    assert _enabled(user, 'player-stream-abc123')

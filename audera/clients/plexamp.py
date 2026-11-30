@@ -1,5 +1,6 @@
 """Plex-Amp local HTTP API client"""
 
+import urllib.parse
 import xml.etree.ElementTree
 from typing import Optional
 
@@ -7,6 +8,7 @@ import httpx
 
 import audera
 from audera.models import stream
+from audera.models.plex import PlayQueue, PlexServer
 
 
 class PlexAmpClient:
@@ -52,6 +54,68 @@ class PlexAmpClient:
             current_track=track_title or None,
         )
 
+    def _timeline(self) -> xml.etree.ElementTree.Element | None:
+        """Returns PlexAmp's music timeline, or `None` when PlexAmp sends none."""
+        response = httpx.get(
+            '%s/player/timeline/poll' % self._base,
+            params={'wait': '0', 'commandID': '1'},
+            timeout=5,
+        )
+        response.raise_for_status()
+        return xml.etree.ElementTree.fromstring(response.text).find('./Timeline[@type="music"]')
+
+    def get_volume(self) -> int | None:
+        """Returns PlexAmp's volume in percent, or `None` when the timeline has no volume."""
+        tl = self._timeline()
+        volume = tl.get('volume') if tl is not None else None
+        return int(volume) if volume else None
+
+    def _set_parameters(self, **params: str | int) -> None:
+        httpx.get(
+            '%s/player/playback/setParameters' % self._base,
+            params={**params, 'type': 'music', 'commandID': '1'},
+            timeout=5,
+        ).raise_for_status()
+
+    def set_volume(self, percent: int) -> None:
+        """Sets PlexAmp's volume.
+
+        Parameters
+        ----------
+        percent: `int`
+            The volume, 0 to 100.
+        """
+        self._set_parameters(volume=percent)
+
+    def play_playlist(self, server: PlexServer, queue: PlayQueue) -> None:
+        """Plays the play queue `queue` from `server`, with repeat on.
+
+        Parameters
+        ----------
+        server: `audera.models.plex.PlexServer`
+            The Plex Media Server that holds the queue. PlexAmp uses the server's own token.
+        queue: `audera.models.plex.PlayQueue`
+            The play queue, from `PlexClient.create_play_queue`.
+        """
+        uri = urllib.parse.urlsplit(server.uri)
+        httpx.get(
+            '%s/player/playback/playMedia' % self._base,
+            params={
+                'key': queue.first_key,
+                'offset': '0',
+                'containerKey': f'/playQueues/{queue.id}?own=1&window=200',
+                'machineIdentifier': server.machine_id,
+                'protocol': uri.scheme,
+                'address': uri.hostname or '',
+                'port': str(uri.port or (443 if uri.scheme == 'https' else 32400)),
+                'token': server.access_token,
+                'type': 'music',
+                'commandID': '1',
+            },
+            timeout=10,
+        ).raise_for_status()
+        self._set_parameters(repeat=2)
+
     def play(self, machine_id: str):
         """Resumes playback on the given Plex player.
 
@@ -65,18 +129,18 @@ class PlexAmpClient:
             params={'commandID': '1', 'machineIdentifier': machine_id},
         ).raise_for_status()
 
-    def pause(self, machine_id: str):
+    def pause(self, machine_id: str = ''):
         """Pauses playback on the given Plex player.
 
         Parameters
         ----------
         machine_id: `str`
-            The Plex machine identifier for the player.
+            The Plex machine identifier for the player. PlexAmp pauses its own playback without it.
         """
-        httpx.get(
-            '%s/player/playback/pause' % self._base,
-            params={'commandID': '1', 'machineIdentifier': machine_id},
-        ).raise_for_status()
+        params = {'commandID': '1', 'type': 'music'}
+        if machine_id:
+            params['machineIdentifier'] = machine_id
+        httpx.get('%s/player/playback/pause' % self._base, params=params, timeout=5).raise_for_status()
 
     def skip(self, machine_id: str):
         """Skips to the next track on the given Plex player.

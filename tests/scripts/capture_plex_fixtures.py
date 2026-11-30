@@ -78,6 +78,17 @@ def main():
     )
     playlists.raise_for_status()
     _save('playlists', playlists.json())
+
+    # A play queue changes nothing that the user hears: it plays only when a player gets it.
+    first = playlists.json()['MediaContainer']['Metadata'][0]
+    queue = httpx.post(
+        f'{server.uri}/playQueues',
+        params={'type': 'audio', 'playlistID': first['ratingKey'], 'shuffle': '0', 'repeat': '0'},
+        headers={**plex.HEADERS, 'X-Plex-Token': server.access_token},
+        timeout=15,
+    )
+    queue.raise_for_status()
+    _save('playqueue', queue.json())
     print('\nDone. Commit tests/fixtures/plex/ alongside test_plex.py.')
 
 

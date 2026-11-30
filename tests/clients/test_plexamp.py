@@ -6,6 +6,7 @@ import respx
 from httpx import Response
 
 from audera.clients import PlexAmpClient
+from audera.models.plex import PlayQueue, PlexServer
 from audera.models.stream import Stream
 
 _BASE = 'http://127.0.0.1:32500'
@@ -65,3 +66,44 @@ def test_skip():
     route = respx.get(re.compile(r'.*/player/playback/skipNext.*')).mock(return_value=Response(200))
     _CLIENT.skip(machine_id='my-machine')
     assert route.called
+
+
+def test_get_volume():
+    """The volume comes from the music timeline that `get_now_playing` polls."""
+    with respx.mock:
+        respx.get(re.compile(r'.*/player/timeline/poll.*')).mock(return_value=Response(200, text=_TIMELINE_ACTIVE))
+        timeline = xml.etree.ElementTree.fromstring(_TIMELINE_ACTIVE).find('./Timeline[@type="music"]')
+        assert timeline is not None
+        assert _CLIENT.get_volume() == int(timeline.get('volume', ''))
+
+
+@respx.mock
+def test_set_volume():
+    route = respx.get(re.compile(r'.*/player/playback/setParameters.*')).mock(return_value=Response(200))
+    _CLIENT.set_volume(26)
+    params = route.calls.last.request.url.params
+    assert (params['volume'], params['type']) == ('26', 'music')
+
+
+@respx.mock
+def test_play_playlist_plays_the_queue_from_the_server_with_repeat():
+    """PlexAmp plays the queue's first track in the queue, from the server's address, with the server's token."""
+    play = respx.get(re.compile(r'.*/player/playback/playMedia.*')).mock(return_value=Response(200))
+    repeat = respx.get(re.compile(r'.*/player/playback/setParameters.*')).mock(return_value=Response(200))
+    server = PlexServer(name='S', uri='https://203-0-113-1.abc.plex.direct:32405', access_token='server-token', machine_id='m1')
+
+    _CLIENT.play_playlist(server, PlayQueue(id=5131, first_key='/library/metadata/167572'))
+
+    params = play.calls.last.request.url.params
+    assert params['key'] == '/library/metadata/167572'
+    assert params['containerKey'] == '/playQueues/5131?own=1&window=200'
+    assert (params['machineIdentifier'], params['token']) == ('m1', 'server-token')
+    assert (params['protocol'], params['address'], params['port']) == ('https', '203-0-113-1.abc.plex.direct', '32405')
+    assert repeat.calls.last.request.url.params['repeat'] == '2'
+
+
+@respx.mock
+def test_pause_without_a_machine_id():
+    route = respx.get(re.compile(r'.*/player/playback/pause.*')).mock(return_value=Response(200))
+    _CLIENT.pause()
+    assert 'machineIdentifier' not in route.calls.last.request.url.params

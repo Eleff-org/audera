@@ -1,4 +1,4 @@
-"""When a Schedule plays: the weekly timeline, the overlap rule and the save rule.
+"""When an automation plays: the weekly timeline, the overlap rule, the save rule and the fades.
 
 Pure functions of the automations and the time. A Schedule's times are the Streamer's local time.
 """
@@ -71,3 +71,49 @@ def next_start(automations: list[Automation], now: datetime.datetime) -> tuple[A
             if found is None or at < found[1]:
                 found = (a, at)
     return found
+
+
+def clock(t: datetime.time | datetime.datetime) -> str:
+    """Returns `t` as a 12-hour time with AM or PM, such as "6:45 AM"."""
+    return f'{t.hour % 12 or 12}:{t.minute:02d} {"AM" if t.hour < 12 else "PM"}'
+
+
+def due(a: Automation, now: datetime.datetime) -> datetime.datetime | None:
+    """Returns the start of the Schedule run that plays at `now`, or `None` when no run plays.
+
+    A run that starts before midnight plays on into the next day.
+    """
+    if not a.enabled or a.starter != 'schedule' or a.start is None:
+        return None
+    for days_back in (0, 1):  # "Play for" is at most 240 min, so a run started today or yesterday
+        day = now.date() - datetime.timedelta(days=days_back)
+        at = datetime.datetime.combine(day, a.start)
+        if DAYS[day.weekday()] in a.days and at <= now < ends_at(a, at):
+            return at
+    return None
+
+
+def ends_at(a: Automation, started_at: datetime.datetime) -> datetime.datetime:
+    """Returns when a run of `a` that started at `started_at` ends."""
+    return started_at + datetime.timedelta(minutes=a.play_min)
+
+
+def until(a: Automation) -> str:
+    """Returns when the run of `a` ends, as a 12-hour time such as "7:30 AM"."""
+    assert a.run is not None
+    return clock(ends_at(a, a.run.started_at))
+
+
+def gain(a: Automation, started_at: datetime.datetime, now: datetime.datetime) -> float:
+    """Returns the part of the automation's volume that PlexAmp plays at `now`, from 0 to 1.
+
+    The volume rises from 0 over the fade in, and falls to 0 over the fade out, both inside "Play for".
+    """
+    played = (now - started_at).total_seconds() / 60
+    left = a.play_min - played
+    level = 1.0
+    if a.fade_in_min:
+        level = min(level, played / a.fade_in_min)
+    if a.fade_out_min:
+        level = min(level, left / a.fade_out_min)
+    return max(0.0, min(1.0, level))

@@ -50,7 +50,13 @@ Configure a parametric EQ per player via presets, imported configs, or crafted b
 
 **Automations** - _Music at the times you choose_
 
-Add an automation on the Automations page, under Settings. An automation plays a Plex playlist on the players you choose, on a Schedule or when you start it, with a fade in and a fade out. Audera asks for the household passcode before anyone changes an automation. Turn on PlexAmp in Sources and set a household passcode in Settings first. Audera does not play automations yet.
+Add an automation on the Automations page, under Settings. An automation plays a Plex playlist on the players you choose, on a Schedule or when you start it, with a fade in and a fade out. Audera asks for the household passcode before anyone changes an automation. Turn on PlexAmp in Sources and set a household passcode in Settings first.
+
+Audera starts a Schedule at its time. Tap ▶ on a Manual automation to start it, with no passcode. Audera moves the players to PlexAmp, also from another stream, and mutes the other players on PlexAmp. PlexAmp's volume rises over the fade in and falls over the fade out. At the end, Audera pauses PlexAmp and moves each player back to its stream. To stop an automation early, turn it off.
+
+While an automation plays, its players are in use. Audera shows the chip "Wake up until 7:30 AM" in the automation's color on the Players tab, and disables the other controls of those players. To change a player in use, tap the chip and enter the household passcode. The player then leaves the automation and stays on PlexAmp. Restore on the Settings tab does not change the players in use. Audera unmutes a chosen player that is muted, and mutes it again at the end.
+
+Audera plays one automation at a time. While an automation plays, Audera shows "Wake up is playing" on the Settings tab. If you tap ▶ on another automation, Audera shows "Wake up plays until 7:30 AM. Start Wind down after Wake up ends." A Schedule that comes due while another automation plays does not play that day.
 
 </td>
 <td width="50%"></td>

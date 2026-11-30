@@ -52,6 +52,15 @@ def test_set_client_latency(client):
     assert isinstance(result, dict)
 
 
+def test_set_group_clients(client):
+    """The group keeps the client that `set_group_clients` names."""
+    player = client.get_clients()[0]
+    result = client.set_group_clients(player.group_id, [player.id])
+    assert 'server' in result
+    group_ids = {p.id: p.group_id for p in client.get_clients()}
+    assert group_ids[player.id] == player.group_id
+
+
 def test_get_clients_tolerates_partial_status(monkeypatch):
     """A partial client frame degrades to defaults; a frame without an id is skipped, not a KeyError.
 

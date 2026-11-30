@@ -17,6 +17,40 @@ COLORS: tuple[Color, ...] = ('blue', 'orange', 'red', 'purple', 'teal', 'pink')
 
 Starter = Literal['schedule', 'manual']
 Fade = Literal[0, 5, 10, 15]
+RunState = Literal['starting', 'playing']
+
+
+class Run(BaseModel):
+    """A `class` that represents an automation that plays now.
+
+    Audera saves the run before each change to the players, so that after a restart it can finish
+    the start or undo the changes at the end.
+
+    Attributes
+    ----------
+    started_at: `datetime.datetime`
+        When the run started, in the Streamer's local time. The fades count from this time.
+    state: `RunState`
+        `'starting'` until PlexAmp plays the playlist, then `'playing'`.
+    previous_streams: `dict[str, str]`
+        The stream of each player in the run at the start, by player id.
+    muted_ids: `list[str]`
+        The other players on PlexAmp that Audera muted at the start.
+    unmuted_ids: `list[str]`
+        The chosen players that were muted at the start. Audera unmutes them, and mutes them again at the end.
+    released_ids: `list[str]`
+        The players that left the run after the household passcode.
+    previous_volume: `int | None`
+        PlexAmp's volume before the start, or `None` when PlexAmp did not say.
+    """
+
+    started_at: datetime.datetime
+    state: RunState = 'starting'
+    previous_streams: dict[str, str] = Field(default_factory=dict)
+    muted_ids: list[str] = Field(default_factory=list)
+    unmuted_ids: list[str] = Field(default_factory=list)
+    released_ids: list[str] = Field(default_factory=list)
+    previous_volume: int | None = None
 
 
 class Automation(BaseModel):
@@ -51,6 +85,8 @@ class Automation(BaseModel):
         The Plex playlist.
     color: `Color`
         The automation's color on its card.
+    run: `Run | None`
+        The run while the automation plays, else `None`.
     """
 
     id: str
@@ -66,3 +102,4 @@ class Automation(BaseModel):
     player_ids: list[str] = Field(min_length=1)
     playlist: Playlist
     color: Color
+    run: Run | None = None

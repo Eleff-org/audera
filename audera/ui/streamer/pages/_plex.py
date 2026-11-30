@@ -14,6 +14,7 @@ from audera import io
 from audera.clients import plex
 from audera.dal import plex as plex_dal
 from audera.dal import sources as sources_dal
+from audera.domains.sources import catalog
 from audera.services import system
 
 if TYPE_CHECKING:
@@ -30,7 +31,7 @@ PLEXAMP_CLAIM_CONF: str = '/etc/systemd/system/plexamp.service.d/claim.conf'
 
 # The catalog id a completed claim is recorded against in `sources.json`.
 # `tests/ui/test_streamer.py` pins it against the catalog.
-SOURCE_ID: str = 'PlexAmp'
+SOURCE_ID: str = catalog.PLEXAMP
 
 # Where the operator's browser reaches PlexAmp. `settings.plexamp_host` is the address the server
 # dials from the device, so a link rendered from it sends the browser to its own machine.

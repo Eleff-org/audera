@@ -3,7 +3,7 @@
 from dotenv import load_dotenv
 from nicegui import Client, app, context, ui
 
-from audera.ui.streamer.pages import automations, dsp, index
+from audera.ui.streamer.pages import automations, dsp, index, players, settings, sources
 from audera.ui.streamer.pages._clients import _load_settings
 
 load_dotenv()
@@ -46,7 +46,7 @@ class Page:
         # in-place upgrade does not rewrite the conf from a set that contradicts the device.
         # No-ops once a set has been recorded. Here rather than in `__init__` because it is a
         # blocking Snapserver read that belongs to the process, not to a page load.
-        index.adopt_running_sources(self)
+        sources.adopt_running_sources(self)
 
         ui.page('/')(_index)
         ui.page('/player/{player_id}/dsp')(_dsp)
@@ -66,18 +66,18 @@ class Page:
 
     # The refreshable tabs stay `@ui.refreshable` *methods* so each `Page` instance keys
     # its own refresh targets (NiceGUI filters targets by `instance`); their bodies live in
-    # `index` and are re-run via `self._build_<name>_tab.refresh()`.
+    # the tab modules and are re-run via `self._build_<name>_tab.refresh()`.
     @ui.refreshable
     def _build_players_tab(self) -> None:
-        index.build_players_tab(self)
+        players.build_players_tab(self)
 
     @ui.refreshable
     def _build_sources_tab(self) -> None:
-        index.build_sources_tab(self)
+        sources.build_sources_tab(self)
 
     @ui.refreshable
     def _build_settings_tab(self) -> None:
-        index.build_settings_tab(self)
+        settings.build_settings_tab(self)
 
     @ui.refreshable
     def _build_automations_page(self) -> None:

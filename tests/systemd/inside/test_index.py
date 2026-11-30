@@ -10,7 +10,7 @@ because the ordering is under test.
 
 Every assertion about what is running reads the host through this package's probes rather than through
 `index`. `stream_status()` asks Snapserver over its own client, and the enabled set is read back from
-`index._enabled_ids()` only where the record is the claim being made.
+`_shared.enabled_ids()` only where the record is the claim being made.
 
 The last tests cover the stop budget every provisioned unit carries and the start rate limit
 `toggle.apply` clears its counters against. Both sit beside the choreography rather than beside the
@@ -32,7 +32,7 @@ import pytest
 from audera.cli import conf
 from audera.domains.sources import CATALOG
 from audera.services import system
-from audera.ui.streamer.pages import index
+from audera.ui.streamer.pages import _shared, sources
 from tests.systemd.inside.conftest import (
     WRITTEN_UNITS,
     assign_group,
@@ -254,7 +254,7 @@ async def test_enabling_spotify_makes_snapserver_fork_its_backend(page, notifica
     """
     assert pids_for(GO_LIBRESPOT) == {}, 'the baseline conf already names Spotify'
 
-    await index._enable_source(page, SPOTIFY)
+    await sources._enable_source(page, SPOTIFY)
 
     assert _failures(notifications) == []
     pids = await_pids(GO_LIBRESPOT)
@@ -275,12 +275,12 @@ async def test_disabling_spotify_reaps_the_backend_snapserver_forked(page, notif
     parent will never release. The second is the shape `os/dietpi/AGENTS.md` records, at around ten a
     second, while the Sources tab reported the source healthy.
     """
-    await index._enable_source(page, SPOTIFY)
+    await sources._enable_source(page, SPOTIFY)
     before = await_pids(GO_LIBRESPOT)
     zombies_before = zombies_for()
     assert before, 'nothing to leak — the enable did not fork a backend'
 
-    await index._disable_source(page, SPOTIFY, None)
+    await sources._disable_source(page, SPOTIFY, None)
 
     assert _failures(notifications) == []
     assert still_alive(before) == {}
@@ -306,9 +306,9 @@ async def test_disabling_a_source_leaves_no_process_from_its_units(page, notific
     systemd forgets a unit it could not stop, and the backend keeps running under pid 1 with nothing
     naming it.
     """
-    await index._enable_source(page, SPOTIFY)
-    if source.id not in index._enabled_ids():
-        await index._enable_source(page, source)
+    await sources._enable_source(page, SPOTIFY)
+    if source.id not in _shared.enabled_ids():
+        await sources._enable_source(page, source)
 
     before: dict[int, str] = {}
     for unit in source.units:
@@ -317,7 +317,7 @@ async def test_disabling_a_source_leaves_no_process_from_its_units(page, notific
         before |= await_process_tree(main_pid)
     zombies_before = zombies_for()
 
-    await index._disable_source(page, source, None)
+    await sources._disable_source(page, source, None)
 
     assert _failures(notifications) == []
     assert still_alive(before) == {}
@@ -346,13 +346,13 @@ async def test_disabling_a_source_moves_its_listeners_to_the_chosen_destination(
     It also covers the id-versus-label class by effect: `Group.SetStream` takes the stream name, which
     is the source *id*, and sending the label `'Spotify Connect'` mis-routes with no error.
     """
-    await index._enable_source(page, SPOTIFY)
-    await index._enable_source(page, PLEXAMP)
+    await sources._enable_source(page, SPOTIFY)
+    await sources._enable_source(page, PLEXAMP)
 
     assign_group(listening_player, SPOTIFY.id)
     assert await_settled_group(listening_player) == SPOTIFY.id, 'the group never reached the stream it is moved off'
 
-    await index._disable_source(page, SPOTIFY, PLEXAMP.id)
+    await sources._disable_source(page, SPOTIFY, PLEXAMP.id)
 
     assert _failures(notifications) == []
     assert SPOTIFY.id not in _conf_stream_ids()
@@ -376,13 +376,13 @@ async def test_the_running_streams_match_the_conf_on_disk(page, notifications, s
     sets, `set_enabled`'s return in one direction and the remainder in the other, so a stale read-back
     would show on only one of them.
     """
-    await index._enable_source(page, SPOTIFY)
+    await sources._enable_source(page, SPOTIFY)
 
     assert _failures(notifications) == []
     assert set(_conf_stream_ids()) == {AIRPLAY.id, SPOTIFY.id}
     assert set(await_stream_status()) == {AIRPLAY.id, SPOTIFY.id}
 
-    await index._disable_source(page, SPOTIFY, None)
+    await sources._disable_source(page, SPOTIFY, None)
 
     assert _failures(notifications) == []
     assert set(_conf_stream_ids()) == {AIRPLAY.id}
@@ -402,20 +402,20 @@ async def test_the_last_enabled_source_is_refused_without_touching_the_host(page
     rewrite of `/etc/`, and `nqptp`'s `MainPID` alongside Snapserver's because the units are the step
     that would run before the render raised.
     """
-    assert index._enabled_ids() == [AIRPLAY.id]
+    assert _shared.enabled_ids() == [AIRPLAY.id]
     mtime = Path(conf.SNAPSERVER_CONF).stat().st_mtime_ns
     snapserver_pid = unit_state('snapserver')['MainPID']
     nqptp_pid = unit_state('nqptp')['MainPID']
     assert nqptp_pid != '0', 'nqptp is not running, so its pid could not change'
 
-    await index._disable_source(page, AIRPLAY, None)
+    await sources._disable_source(page, AIRPLAY, None)
 
     assert _failures(notifications) == []
-    assert (index._LAST_SOURCE_MESSAGE, 'warning') in notifications
+    assert (sources._LAST_SOURCE_MESSAGE, 'warning') in notifications
     assert Path(conf.SNAPSERVER_CONF).stat().st_mtime_ns == mtime
     assert unit_state('snapserver')['MainPID'] == snapserver_pid
     assert unit_state('nqptp')['MainPID'] == nqptp_pid
-    assert index._enabled_ids() == [AIRPLAY.id]
+    assert _shared.enabled_ids() == [AIRPLAY.id]
 
 
 async def test_a_second_toggle_waits_for_the_first(page, notifications):
@@ -435,7 +435,7 @@ async def test_a_second_toggle_waits_for_the_first(page, notifications):
     failures.
     """
     with sampling_main_pid('snapserver') as main_pids:
-        await asyncio.gather(index._enable_source(page, SPOTIFY), index._enable_source(page, PLEXAMP))
+        await asyncio.gather(sources._enable_source(page, SPOTIFY), sources._enable_source(page, PLEXAMP))
 
     assert _failures(notifications) == []
     assert len(main_pids) == 3, f'snapserver did not restart exactly twice: {main_pids}'
@@ -564,7 +564,7 @@ async def test_a_toggle_revives_a_snapserver_the_start_limit_wedged(page, notifi
     inconclusive_after = _wedge_start_limit('snapserver')
     assert stream_status() == {}, 'the wedged Snapserver is still answering, so it is not down'
 
-    await index._enable_source(page, SPOTIFY)
+    await sources._enable_source(page, SPOTIFY)
 
     assert time.monotonic() < inconclusive_after, 'the start-limit window elapsed before the assertion'
     assert _failures(notifications) == []
@@ -587,7 +587,7 @@ async def test_a_toggle_starts_a_source_unit_the_start_limit_wedged(page, notifi
     """
     inconclusive_after = _wedge_start_limit('plexamp')
 
-    await index._enable_source(page, PLEXAMP)
+    await sources._enable_source(page, PLEXAMP)
 
     assert time.monotonic() < inconclusive_after, 'the start-limit window elapsed before the assertion'
     assert _failures(notifications) == []
