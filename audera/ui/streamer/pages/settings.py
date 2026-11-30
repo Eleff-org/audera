@@ -15,7 +15,7 @@ from audera.models.balance import ReferenceBalance
 from audera.ui import components, features
 from audera.ui.streamer import broker, commands
 from audera.ui.streamer.pages._clients import _camilladsp
-from audera.ui.streamer.pages._shared import apply_volume, close_dialog, notify_failure, status_dot
+from audera.ui.streamer.pages._shared import all_automations, apply_volume, close_dialog, notify_failure, status_dot
 
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
@@ -183,18 +183,19 @@ async def _on_save_reference_balance(page: 'Page') -> None:
 
 
 async def _on_restore_reference_balance(page: 'Page') -> None:
-    """Re-applies the saved reference balance to every connected player it names, skipping the rest."""
+    """Re-applies the saved reference balance to every connected player it names that no automation uses, skipping the rest."""
     try:
         ref = await asyncio.to_thread(balance_dal.get)
     except CommandError:
         ui.notify('Could not read reference balance', type='negative', position='top-right')
         return
 
+    in_use = automations.players_in_use(await asyncio.to_thread(all_automations))
     connected = [player for player in broker.get().cache.clients if player.connected]
     restored = 0
     for player in connected:
         percent = ref.volumes.get(player.id)
-        if percent is None:
+        if percent is None or player.id in in_use:
             continue
         try:
             await commands.get().submit(

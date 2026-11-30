@@ -2200,6 +2200,30 @@ async def test_settings_tab_restore_applies_to_connected_players_and_skips_the_r
     assert volume_dal.get('abc123') == 30
 
 
+async def test_settings_tab_restore_skips_the_players_in_use(
+    audera_home, mock_snapserver_two_players, mock_camilladsp, monkeypatch, user: User
+):
+    """`def456` is muted by a playing automation, so Restore leaves its volume as it is."""
+    balance_dal.save(ReferenceBalance(volumes={'abc123': 30, 'def456': 40}))
+    automations_dal.save(_playing().model_copy(update={'run': Run(started_at=datetime.datetime.now(), muted_ids=['def456'])}))
+    before = volume_dal.get('def456')
+
+    applied: list[tuple[str, int, bool]] = []
+
+    def _set_client_volume(self, client_id: str, percent: int, muted: bool = False):
+        applied.append((client_id, percent, muted))
+
+    monkeypatch.setattr(SnapserverClient, 'set_client_volume', _set_client_volume)
+
+    Page().load()
+    await user.open('/')
+    user.find('Settings').click()
+    user.find(marker='restore-reference').click()
+    await user.should_see('Restored balance for 1 player')
+    assert applied == [('abc123', 100, False)]
+    assert volume_dal.get('def456') == before
+
+
 async def test_settings_tab_indicator_lights_when_players_match_the_reference(
     audera_home, mock_snapserver_two_players, user: User
 ):
