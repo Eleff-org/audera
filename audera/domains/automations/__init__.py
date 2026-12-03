@@ -6,7 +6,7 @@ PlexAmp turns off. `run` holds the steps that start and end a run.
 """
 
 from audera.dal import automations as automations_dal
-from audera.domains.automations.timeline import clock, next_start, overlaps, until, validate
+from audera.domains.automations.timeline import clock, overlaps, until, validate
 from audera.models.automation import COLORS, Automation, Color
 
 
@@ -95,7 +95,6 @@ __all__ = [
     'delete',
     'clock',
     'next_color',
-    'next_start',
     'overlaps',
     'until',
     'players_in_use',

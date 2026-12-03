@@ -3097,7 +3097,9 @@ async def test_automations_page_callout_button_opens_the_fix(automations_ready, 
         await user.should_see(marker='new-passcode')
 
 
-async def test_automations_page_connect_plex_keeps_the_token(automations_ready, monkeypatch, user: User):
+async def test_automations_page_connect_plex_keeps_the_token_and_asks_for_the_passcode(
+    automations_ready, monkeypatch, user: User
+):
     os.remove(os.path.join(plex_dal.PATH, plex_dal.FILE_NAME))
     monkeypatch.setattr(clients_plex, 'create_pin', lambda: (123, 'CODE'))
     token: list[str | None] = [None]
@@ -3109,8 +3111,10 @@ async def test_automations_page_connect_plex_keeps_the_token(automations_ready, 
     await user.should_see(marker='connect-plex-link')
     assert _elements(user, marker='connect-plex-link')[0].props['href'] == clients_plex.auth_url('CODE')
     token[0] = 'new-token'
-    await user.should_see(marker='automations-unlock', retries=50)
+    await user.should_see(marker='passcode', retries=50)
     assert plex_dal.get_token() == 'new-token'
+    await _unlock(user)
+    await user.should_see(marker='add-automation')
 
 
 async def test_automations_page_adds_an_automation_behind_the_passcode(automations_ready, user: User):

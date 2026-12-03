@@ -187,6 +187,24 @@ def release(player_id: str, snap: SnapserverClient) -> None:
             snap.set_group_clients(groups[player_id], others)
 
 
+def release_group(player_id: str, group_id: str, snap: SnapserverClient) -> str:
+    """Lets each player in use in the group of `player_id` leave its run, before the user moves the group.
+
+    A move takes the whole group, so each player in use in the group leaves its run. A player that plays a
+    run leaves the run's group, so Audera reads the groups again. Returns the id of the group to move.
+    """
+    in_use = players_in_use(automations_dal.get_all())
+    if not in_use:
+        return group_id
+    release(player_id, snap)
+    groups = {c.id: c.group_id for c in snap.get_clients()}
+    group_id = groups.get(player_id, group_id)
+    for other in in_use:
+        if other != player_id and groups.get(other) == group_id:
+            release(other, snap)
+    return group_id
+
+
 def start(
     automation_id: str,
     now: datetime.datetime,

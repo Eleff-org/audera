@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Literal
 import httpx
 from nicegui import ui
 from nicegui.client import ClientConnectionTimeout
+from nicegui.events import ValueChangeEventArguments
 
 import audera
 from audera.clients import plex
@@ -85,6 +86,7 @@ async def render(page: 'Page') -> None:
     try:
         await client.connected(timeout=_CONNECT_TIMEOUT)
     except ClientConnectionTimeout:
+        close_dialog(page)  # the page never connected, so no dialog opens; release the hold
         return
     if await asyncio.to_thread(_blocked_state) is not None:
         close_dialog(page)  # the body already shows the blocked state, which ignores the hold
@@ -187,7 +189,7 @@ def _build_card(page: 'Page', a: Automation, players: dict[str, str]) -> None:
         shuffle = ' · Shuffle' if a.shuffle else ''
         ui.label(f'{names} · {a.playlist.title}{shuffle}').classes('text-sm text-gray-500 mt-1')
 
-    async def _on_switch(e) -> None:
+    async def _on_switch(e: ValueChangeEventArguments) -> None:
         if e.value == a.enabled:
             return
         await _save(page, a.model_copy(update={'enabled': e.value}))
@@ -516,6 +518,7 @@ async def _on_connect_plex(page: 'Page', button: ui.button, link: ui.link) -> No
             except CommandError as exc:
                 notify_failure('Could not save the Plex token', exc)
                 break
+            await unlock(page, 'Automations')  # the page shows the cards next, which the passcode protects
             page._build_automations_page.refresh()
             return
     if not button.is_deleted:

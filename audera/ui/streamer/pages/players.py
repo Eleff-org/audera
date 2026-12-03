@@ -678,21 +678,11 @@ def _build_automation_chip(page: 'Page', a: Automation | None) -> ui.button:
 
 
 def _release_and_move(snap: SnapserverClient, client: Player, stream_id: str) -> None:
-    """Moves the group of `client` onto `stream_id`. Each player in use in the group leaves its run first.
+    """Moves the group of `client` onto `stream_id`, after each player in use in the group leaves its run.
 
-    Blocking; runs through the command queue as one step. A player that leaves a run gets a group of
-    its own, so Audera reads the group again before the move.
+    Blocking; runs through the command queue as one step.
     """
-    in_use = automations.players_in_use(all_automations())
-    group_id = client.group_id
-    if in_use:
-        run.release(client.id, snap)
-        groups = {c.id: c.group_id for c in snap.get_clients()}
-        group_id = groups.get(client.id, group_id)
-        for player_id in in_use:
-            if player_id != client.id and groups.get(player_id) == group_id:
-                run.release(player_id, snap)
-    snap.set_group_stream(group_id, stream_id)
+    snap.set_group_stream(run.release_group(client.id, client.group_id, snap), stream_id)
 
 
 def _release_and_mute(snap: SnapserverClient, client_id: str, muted: bool) -> None:
@@ -753,7 +743,7 @@ async def _on_mute_change(page: 'Page', client_id: str, muted: bool) -> None:
         ui.notify('Could not update mute state', type='negative', position='top-right')
 
 
-async def _on_enabled_change(page: 'Page', client, enabled: bool) -> None:
+async def _on_enabled_change(page: 'Page', client: Player, enabled: bool) -> None:
     """Handles the 'disabled' Player Selection experience's enable/disable switch.
 
     Toggling off mutes the Snapcast client (the minimized-card state is derived from
