@@ -1,18 +1,18 @@
 """The Players tab of the streamer app: each player card, its stream, its volume and its settings."""
 
-import asyncio
 from typing import TYPE_CHECKING, Callable, NamedTuple
 
 from nicegui import ui
 from nicegui.elements.mixins.disableable_element import DisableableElement
 
-from audera.domains import automations, household
+from audera.clients import SnapserverClient
+from audera.domains import automations
 from audera.domains.automations import run, timeline
 from audera.domains.sources import attachable
 from audera.errors import CommandError
 from audera.models.automation import Automation
 from audera.models.player import Player
-from audera.ui import components, features
+from audera.ui import features
 from audera.ui.streamer import broker, commands
 from audera.ui.streamer.pages import _plex
 from audera.ui.streamer.pages._clients import _camilladsp, _snapserver
@@ -26,6 +26,7 @@ from audera.ui.streamer.pages._shared import (
     notify_failure,
     status_dot,
     stream_state,
+    unlock,
 )
 
 if TYPE_CHECKING:
@@ -68,8 +69,8 @@ class _Assignment(NamedTuple):
         The other connected players sharing this player's group. Always `0` for anything Audera
         creates; non-zero only where Snapweb merged clients into one group.
     in_use_by: `audera.models.automation.Automation | None`
-        The automation that uses this player, from `automations.players_in_use`. Every control on
-        the card is disabled but the automation chip.
+        The automation that uses this player, from `automations.players_in_use`. While the page is
+        locked, every control on the card is disabled but the automation chip.
     playing: `audera.models.automation.Automation | None`
         The automation that plays now, which uses PlexAmp, from `automations.playing`.
     """
@@ -332,7 +333,7 @@ def _build_stream_section(
             in_use = [client for client in members if assignments[client.id].in_use_by is not None]
             if in_use:
                 ui.space()
-                _build_automation_chip(page, in_use, assignments[in_use[0].id].in_use_by).mark(f'stream-automation-{section_id}')
+                _build_automation_chip(page, assignments[in_use[0].id].in_use_by).mark(f'stream-automation-{section_id}')
 
         if not members:
             with ui.card().classes('w-full mb-2'):
@@ -447,14 +448,15 @@ def _build_player_card(
                     slider.bind_enabled_from(mute_cb, 'value', backward=lambda v: not v)
 
     if assignment.in_use_by is not None:
-        # A player in use: every control on the card is disabled, settings too, since latency and
-        # the Snapcast volume change the sound. The automation chip is the one way in.
-        for element in card.descendants():
-            if isinstance(element, DisableableElement):
-                element.set_enabled(False)
+        # A player in use on a locked page: every control on the card is disabled, settings too, since
+        # latency and the Snapcast volume change the sound. The automation chip unlocks the page.
+        if not page._unlocked:
+            for element in card.descendants():
+                if isinstance(element, DisableableElement):
+                    element.set_enabled(False)
         if stream_row is not None:
             with stream_row:
-                _build_automation_chip(page, [client], assignment.in_use_by).mark(f'player-automation-{client.id}')
+                _build_automation_chip(page, assignment.in_use_by).mark(f'player-automation-{client.id}')
 
 
 def _build_stream_chip(page: 'Page', client: Player, assignment: _Assignment, status: dict[str, str]) -> ui.row:
@@ -649,57 +651,61 @@ def _build_move_menu_item(
     item.set_enabled(False)
 
 
-def _build_automation_chip(page: 'Page', in_use: list[Player], a: Automation | None) -> ui.button:
-    """Returns the chip "Wake up until 7:30 AM" in the automation's color, which lets a player leave the run.
+def _build_automation_chip(page: 'Page', a: Automation | None) -> ui.button:
+    """Returns the chip "Wake up until 7:30 AM" in the automation's color, which unlocks the page.
 
-    One player opens the passcode dialog for it. More players, under the PlexAmp header, open a
-    menu of the players first.
+    A tap asks for the household passcode once, then enables every player in use on the page. The
+    unlock changes no player.
     """
     assert a is not None and a.run is not None
     until = timeline.until(a)
+    body = f'{a.name} plays until {until}. Enter the household passcode to change the players in use.'
+
+    async def _on_unlock() -> None:
+        if await unlock(page, 'Players in use', body):
+            page._build_players_tab.refresh()
+
     chip = (
-        ui.button(color=None)
+        ui.button(color=None, on_click=_on_unlock)
         .props('flat dense no-caps')
         .classes('rounded-full px-3 py-1 text-sm')
         .style(f'color: var(--auto-{a.color}); background: var(--auto-{a.color}-wash)')
     )
     with chip, ui.row(wrap=False).classes('items-center gap-1'):
-        ui.icon('lock').classes('text-base')
+        ui.icon('lock_open' if page._unlocked else 'lock').classes('text-base')
         ui.label(f'{a.name} until {until}').classes('whitespace-nowrap')
-    if len(in_use) == 1:
-        chip.on_click(lambda: _on_release(page, in_use[0], a, until))
-        return chip
-    with chip, ui.menu():
-        ui.label('Change a player').classes('px-4 py-2 text-xs text-gray-500')
-        for client in in_use:
-            ui.menu_item(client.name, on_click=lambda c=client: _on_release(page, c, a, until)).mark(
-                f'player-release-{client.id}'
-            )
     return chip
 
 
-async def _on_release(page: 'Page', client: Player, a: Automation, until: str) -> None:
-    """Asks for the household passcode, then lets `client` leave the run of `a`."""
-    if await asyncio.to_thread(household.has_passcode):
-        page._dialog_open = True
-        try:
-            body = f'{a.name} plays on {client.name} until {until}. Enter the household passcode to change {client.name}.'
-            if not await components.passcode.ask(client.name, body):
-                return
-        finally:
-            close_dialog(page)
-    try:
-        await commands.get().submit(run.release, a.id, client.id, _snapserver(page.settings))
-    except CommandError as exc:
-        notify_failure(f'Could not change {client.name}', exc)
-    page._build_players_tab.refresh()
+def _release_and_move(snap: SnapserverClient, client: Player, stream_id: str) -> None:
+    """Moves the group of `client` onto `stream_id`. Each player in use in the group leaves its run first.
+
+    Blocking; runs through the command queue as one step. A player that leaves a run gets a group of
+    its own, so Audera reads the group again before the move.
+    """
+    in_use = automations.players_in_use(all_automations())
+    group_id = client.group_id
+    if in_use:
+        run.release(client.id, snap)
+        groups = {c.id: c.group_id for c in snap.get_clients()}
+        group_id = groups.get(client.id, group_id)
+        for player_id in in_use:
+            if player_id != client.id and groups.get(player_id) == group_id:
+                run.release(player_id, snap)
+    snap.set_group_stream(group_id, stream_id)
+
+
+def _release_and_mute(snap: SnapserverClient, client_id: str, muted: bool) -> None:
+    """Mutes or unmutes `client_id`. A player in use leaves its run first. Blocking; runs through the command queue."""
+    run.release(client_id, snap)
+    snap.set_client_volume(client_id, 100, muted=muted)
 
 
 async def _on_stream_change(page: 'Page', client: Player, stream_id: str, refresh: bool) -> bool:
     """Moves a player's group onto `stream_id`, and returns whether the move landed.
 
     Snapcast owns the assignment, persisting it in its own `server.json`, so this writes through to
-    Snapserver and Audera keeps no replica.
+    Snapserver and Audera keeps no replica. A player in use leaves its run first.
 
     Parameters
     ----------
@@ -723,7 +729,7 @@ async def _on_stream_change(page: 'Page', client: Player, stream_id: str, refres
     """
     close_dialog(page)
     try:
-        await commands.get().submit(_snapserver(page.settings).set_group_stream, client.group_id, stream_id)
+        await commands.get().submit(_release_and_move, _snapserver(page.settings), client, stream_id)
     except CommandError as exc:
         notify_failure(f'Could not move {client.name}', exc)
         page._build_players_tab.refresh()
@@ -738,11 +744,11 @@ async def _on_stream_change(page: 'Page', client: Player, stream_id: str, refres
 async def _on_mute_change(page: 'Page', client_id: str, muted: bool) -> None:
     """Handles the Mute checkbox in the card header for the default Player Selection experience.
 
-    Does not refresh the Players tab afterward, so the volume slider keeps its live
+    A player in use leaves its run first. Does not refresh the Players tab afterward, so the volume slider keeps its live
     drag state — see `_reset_snap_volume` for the same rationale.
     """
     try:
-        await commands.get().submit(_snapserver(page.settings).set_client_volume, client_id, 100, muted=muted)
+        await commands.get().submit(_release_and_mute, _snapserver(page.settings), client_id, muted)
     except CommandError:
         ui.notify('Could not update mute state', type='negative', position='top-right')
 
@@ -751,10 +757,10 @@ async def _on_enabled_change(page: 'Page', client, enabled: bool) -> None:
     """Handles the 'disabled' Player Selection experience's enable/disable switch.
 
     Toggling off mutes the Snapcast client (the minimized-card state is derived from
-    `client.muted` on the next render); toggling on unmutes it.
+    `client.muted` on the next render); toggling on unmutes it. A player in use leaves its run first.
     """
     try:
-        await commands.get().submit(_snapserver(page.settings).set_client_volume, client.id, 100, muted=not enabled)
+        await commands.get().submit(_release_and_mute, _snapserver(page.settings), client.id, not enabled)
     except CommandError:
         ui.notify('Could not update player state', type='negative', position='top-right')
     page._build_players_tab.refresh()

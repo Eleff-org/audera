@@ -40,7 +40,7 @@ Prints the systemd units of the enabled audio sources, or of every other catalog
 audera streamer passcode reset
 ```
 
-Removes the household passcode, so that the user can set a new passcode on the Settings tab. The device owner runs this command over SSH when the household forgets the passcode. ADR 007 explains why the passcode is a lock and not security.
+Removes the household passcode, so that the user can set a new passcode on the Settings tab. The device owner runs this command over SSH when the household forgets the passcode. The `audera/domains/household.py` docstring explains why the passcode is a lock and not security.
 
 ## Player
 

@@ -1,5 +1,6 @@
 """Helpers that more than one tab or page of the streamer app uses."""
 
+import asyncio
 from typing import TYPE_CHECKING
 
 from nicegui import ui
@@ -7,11 +8,13 @@ from nicegui import ui
 from audera.dal import automations as automations_dal
 from audera.dal import sources as sources_dal
 from audera.dal import volume as volume_dal
+from audera.domains import household
 from audera.domains.sources import CATALOG
 from audera.errors import CommandError
 from audera.models.automation import Automation
 from audera.models.player import Player
 from audera.models.settings import Settings
+from audera.ui import components
 from audera.ui.streamer.pages._clients import _snapserver
 
 if TYPE_CHECKING:
@@ -33,6 +36,23 @@ def close_dialog(page: 'Page') -> None:
         page._build_players_tab.refresh()
     if 'automations' in tabs:
         page._build_automations_page.refresh()
+
+
+async def unlock(page: 'Page', title: str, body: str = 'Enter the household passcode.', action: str = 'Unlock') -> bool:
+    """Unlocks `page` after the household passcode, and returns `True` when the page is unlocked.
+
+    Asks nothing when the page is already unlocked, or when no passcode is set. The page holds its
+    refreshes while the dialog is open. See `audera.domains.household` for the rule.
+    """
+    if page._unlocked or not await asyncio.to_thread(household.has_passcode):
+        page._unlocked = True
+        return True
+    page._dialog_open = True
+    try:
+        page._unlocked = await components.passcode.ask(title, body, action)
+    finally:
+        close_dialog(page)
+    return page._unlocked
 
 
 def all_automations() -> list[Automation]:

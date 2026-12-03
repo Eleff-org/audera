@@ -1,16 +1,17 @@
 """The Automations page, under Settings: add, change, delete, turn on and turn off automations.
 
-Audera asks for the household passcode before each change (ADR 007). Start plays a Manual
-automation with no passcode; the switch stops a run, with the passcode.
+Audera asks for the household passcode once, when the page opens (see `audera.domains.household`).
+After that, nothing on the page asks again. Start plays a Manual automation; the switch stops a run.
 """
 
 import asyncio
 import datetime
 import uuid
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 import httpx
 from nicegui import ui
+from nicegui.client import ClientConnectionTimeout
 
 import audera
 from audera.clients import plex
@@ -26,7 +27,7 @@ from audera.models.plex import Playlist
 from audera.ui import components
 from audera.ui.streamer import broker, commands
 from audera.ui.streamer.pages._clients import _plexamp, _snapserver
-from audera.ui.streamer.pages._shared import close_dialog, notify_failure
+from audera.ui.streamer.pages._shared import close_dialog, notify_failure, unlock
 
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
@@ -34,6 +35,7 @@ if TYPE_CHECKING:
 NO_PASSCODE_MESSAGE = 'Set a household passcode in Settings to add an automation.'
 PLEXAMP_OFF_MESSAGE = 'Turn on PlexAmp in Sources to use automations.'
 NO_PLEX_MESSAGE = 'Connect Plex, so that Audera can show your playlists.'
+LOCKED_MESSAGE = 'Enter the household passcode to see the automations.'
 EMPTY_MESSAGE = (
     'An automation plays a PlexAmp playlist on the players you choose, on a schedule or when you start it, '
     'and fades the volume in and out.'
@@ -45,6 +47,9 @@ READ_FAILED = 'Audera could not read the automations'
 _PLAY_FOR = [15, 30, 45, 60, 90, 120, 180, 240]
 _FADES = {0: 'Off', 5: '5 min', 10: '10 min', 15: '15 min'}
 _PLEX_TIMEOUT = 300
+_CONNECT_TIMEOUT = 30
+
+Blocked = Literal['no-passcode', 'plexamp-off', 'no-plex']
 
 
 def days_label(days: list[Day]) -> str:
@@ -67,7 +72,11 @@ def _when_label(a: Automation) -> str:
 
 
 async def render(page: 'Page') -> None:
-    """Renders the Automations page: the breadcrumb, then the page body."""
+    """Renders the Automations page: the breadcrumb and the page body, then asks for the household passcode.
+
+    NiceGUI sends the page only when this coroutine waits for the connection, so the dialog opens after
+    the connection. The body shows nothing while the dialog is open.
+    """
     components.header.render(audera.NAME.capitalize())
     with ui.column().classes('w-full gap-3'):
         with ui.row().classes('items-center justify-between w-full'):
@@ -78,25 +87,43 @@ async def render(page: 'Page') -> None:
             ui.button(icon='arrow_back', on_click=lambda: ui.navigate.to(SETTINGS_URL)).props(
                 'flat dense round size=sm aria-label=Back'
             ).mark('automations-back')
+        page._dialog_open = True  # the body shows nothing until the passcode dialog closes
         page._build_automations_page()  # type: ignore
+    client = ui.context.client
+    try:
+        await client.connected(timeout=_CONNECT_TIMEOUT)
+    except ClientConnectionTimeout:
+        return
+    if await asyncio.to_thread(_blocked_state) is not None:
+        close_dialog(page)  # the body already shows the blocked state, which ignores the hold
+        return
+    await unlock(page, 'Automations')
+    page._build_automations_page.refresh()
+
+
+def _blocked_state() -> Blocked | None:
+    """Returns why the page cannot show the automations yet, or `None`. The passcode protects nothing in a blocked state."""
+    if not household.has_passcode():
+        return 'no-passcode'
+    if PLEXAMP not in sources_dal.get_enabled():
+        return 'plexamp-off'
+    if plex_dal.get_token() is None:
+        return 'no-plex'
+    return None
 
 
 def build(page: 'Page') -> None:
-    """Renders the page body: an Info callout for a blocked state, or the automation cards."""
-    if not household.has_passcode():
-        with components.callout.info(NO_PASSCODE_MESSAGE):
-            _callout_button('Set passcode', f'{SETTINGS_URL}&passcode=set').mark('set-passcode-link')
+    """Renders the page body: a notice for a blocked state, nothing or the locked notice before the passcode, or the cards."""
+    blocked = _blocked_state()
+    if blocked is not None:
+        _build_blocked(page, blocked)
         return
-    if PLEXAMP not in sources_dal.get_enabled():
-        with components.callout.info(PLEXAMP_OFF_MESSAGE):
-            _callout_button('Go to Sources', '/?tab=Sources').mark('go-to-sources')
-        return
-    if plex_dal.get_token() is None:
-        with components.callout.info(NO_PLEX_MESSAGE):
-            button = ui.button('Connect Plex').props('dense').classes('mt-1').mark('connect-plex')
-            link = ui.link("Didn't open? Click here to authorize with Plex", '#', new_tab=True).classes('text-sm mt-1')
-            link.mark('connect-plex-link').set_visibility(False)
-            button.on_click(lambda: _on_connect_plex(page, button, link))
+    if not page._unlocked:
+        if not page._dialog_open:
+            with components.callout.info(LOCKED_MESSAGE):
+                ui.button('Unlock', on_click=lambda: _on_unlock(page)).props('flat dense').classes('mt-1').mark(
+                    'automations-unlock'
+                )
         return
 
     try:
@@ -107,10 +134,32 @@ def build(page: 'Page') -> None:
     if not all_:
         components.callout.info(EMPTY_MESSAGE)
     with ui.row().classes('w-full justify-end'):
-        ui.button('+ Add automation', on_click=lambda: _on_edit(page, None)).props('flat dense').mark('add-automation')
+        ui.button('+ Add automation', on_click=lambda: _open_editor(page, None)).props('flat dense').mark('add-automation')
     players = {p.id: p.name for p in broker.get().cache.clients}
     for a in all_:
         _build_card(page, a, players)
+
+
+def _build_blocked(page: 'Page', blocked: Blocked) -> None:
+    """Renders the notice for a blocked state, with the button that opens the fix."""
+    if blocked == 'no-passcode':
+        with components.callout.info(NO_PASSCODE_MESSAGE):
+            _callout_button('Set passcode', f'{SETTINGS_URL}&passcode=set').mark('set-passcode-link')
+    elif blocked == 'plexamp-off':
+        with components.callout.info(PLEXAMP_OFF_MESSAGE):
+            _callout_button('Go to Sources', '/?tab=Sources').mark('go-to-sources')
+    else:
+        with components.callout.info(NO_PLEX_MESSAGE):
+            button = ui.button('Connect Plex').props('dense').classes('mt-1').mark('connect-plex')
+            link = ui.link("Didn't open? Click here to authorize with Plex", '#', new_tab=True).classes('text-sm mt-1')
+            link.mark('connect-plex-link').set_visibility(False)
+            button.on_click(lambda: _on_connect_plex(page, button, link))
+
+
+async def _on_unlock(page: 'Page') -> None:
+    """Asks for the household passcode again, after the user canceled the first dialog."""
+    if await unlock(page, 'Automations'):
+        page._build_automations_page.refresh()
 
 
 def _callout_button(text: str, url: str) -> ui.button:
@@ -135,7 +184,7 @@ def _build_card(page: 'Page', a: Automation, players: dict[str, str]) -> None:
                     ui.button(icon='play_arrow', on_click=lambda: _on_start(page, a)).props(
                         f'flat dense round size=sm aria-label="Start {a.name}"'
                     ).mark(f'automation-start-{a.id}')
-                ui.button(icon='settings', on_click=lambda: _on_edit(page, a)).props(
+                ui.button(icon='settings', on_click=lambda: _open_editor(page, a)).props(
                     f'flat dense round size=sm aria-label="Edit {a.name}"'
                 ).mark(f'automation-edit-{a.id}')
         with ui.row(wrap=False).classes('items-center justify-between w-full mt-[10px]'):
@@ -149,9 +198,6 @@ def _build_card(page: 'Page', a: Automation, players: dict[str, str]) -> None:
 
     async def _on_switch(e) -> None:
         if e.value == a.enabled:
-            return
-        if not await _unlock(page, a.name):
-            switch.set_value(a.enabled)
             return
         await _save(page, a.model_copy(update={'enabled': e.value}))
         page._build_automations_page.refresh()  # a failed save resets the switch
@@ -174,15 +220,6 @@ async def _on_start(page: 'Page', a: Automation) -> None:
     page._build_automations_page.refresh()
 
 
-async def _unlock(page: 'Page', title: str) -> bool:
-    """Asks for the passcode while the page holds its refreshes."""
-    page._dialog_open = True
-    try:
-        return await components.passcode.ask(title)
-    finally:
-        close_dialog(page)
-
-
 async def _save(page: 'Page', a: Automation) -> bool:
     """Saves `a` after the save rule, and shows the rule's notice when the rule fails.
 
@@ -197,13 +234,6 @@ async def _save(page: 'Page', a: Automation) -> bool:
         notify_failure('Could not save the automation', exc)
         return False
     return True
-
-
-async def _on_edit(page: 'Page', a: Automation | None) -> None:
-    """Asks for the passcode, then opens the editor for `a`, or for a new automation."""
-    if not await _unlock(page, a.name if a else 'New automation'):
-        return
-    _open_editor(page, a)
 
 
 def _open_editor(page: 'Page', a: Automation | None) -> None:

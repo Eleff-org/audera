@@ -41,7 +41,7 @@ class Run(BaseModel):
     unmuted_ids: `list[str]`
         The chosen players that were muted at the start. Audera unmutes them, and mutes them again at the end.
     released_ids: `list[str]`
-        The players that left the run after the household passcode.
+        The players that the user changed while the run played. Audera leaves them where the user put them.
     previous_volume: `int | None`
         PlexAmp's volume before the start, or `None` when PlexAmp did not say.
     """

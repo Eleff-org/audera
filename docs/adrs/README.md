@@ -8,4 +8,3 @@ Architecture Decision Records (ADRs) capture the significant technical decisions
 - [ADR 004: UX Optionality Feature Flags](004-ux-optionality-feature-flags.md)
 - [ADR 005: Streamer Freshness Across Connected Clients](005-streamer-freshness-across-clients.md)
 - [ADR 006: Command Queue and Error Hierarchy](006-command-queue-and-error-hierarchy.md)
-- [ADR 007: The Household Passcode Is a Lock, Not Security](007-household-passcode-is-a-lock.md)

@@ -25,7 +25,8 @@ A page under Settings, such as the Automations page, opens from a row on the Set
 - Show an empty or blocked state of a page with `components.callout.info(html)`.
 - Write each button label in sentence case. `components/theme.py` shows a button label as written; only the tabs are uppercase.
 - Make a field for digits with `components.passcode.field(label)`, which sets `inputmode=numeric`, so a phone opens its number keypad.
-- Disable every control on a player card that is in use by an automation, with `set_enabled(False)`. The automation chip is the one control that stays enabled (`players._build_automation_chip`).
+- While the page is locked, disable every control on a player card that is in use by an automation, with `set_enabled(False)`. The automation chip is the one control that stays enabled, and it unlocks the page (`players._build_automation_chip`).
+- Ask for the household passcode with `_shared.unlock(page, title, body)`, which asks once for each page and sets `page._unlocked`.
 - Show a status with `_shared.status_dot`: green for playing, gray for idle and red for not running, with the word as the tooltip and the `aria-label`. Show no dot for a disabled item, and keep text for a state that asks the user to act.
 
 ## Brand

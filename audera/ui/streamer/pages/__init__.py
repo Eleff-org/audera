@@ -39,6 +39,9 @@ class Page:
         # Set while the PlexAmp claim flow is mid-OAuth. A Sources tab refresh deletes the flow's
         # elements and cancels its timers, so a source toggle raised during a claim is refused.
         self._claim_in_flight: bool = False
+        # Set after the right household passcode (`_shared.unlock`). Each route builds its own `Page`, so
+        # the tabs of `/` share one unlock and `/automations` has its own. A reload locks the page again.
+        self._unlocked: bool = False
 
     def load(self) -> None:
         """Registers page routes, each of which builds its own `Page`."""

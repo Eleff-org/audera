@@ -15,7 +15,7 @@ import httpx
 from audera.clients import PlexAmpClient, SnapserverClient
 from audera.clients.plex import PlexClient
 from audera.dal import automations as automations_dal
-from audera.domains.automations import check_start, playing
+from audera.domains.automations import check_start, players_in_use, playing
 from audera.domains.automations.timeline import due, ends_at, gain
 from audera.domains.sources import attachable
 from audera.domains.sources.catalog import PLEXAMP
@@ -169,19 +169,17 @@ def _move_back(previous_streams: dict[str, str], snap: SnapserverClient) -> None
             snap.set_group_stream(groups[player_id], stream_id)
 
 
-def release(automation_id: str, player_id: str, snap: SnapserverClient) -> None:
-    """Lets `player_id` leave the run of the automation `automation_id`, after the household passcode.
+def release(player_id: str, snap: SnapserverClient) -> None:
+    """Lets `player_id` leave the run that uses it, before the user changes the player. Does nothing for a player not in use.
 
-    A muted player is unmuted. A player that plays the run leaves the run's group and stays on
-    PlexAmp, where the user can move it.
+    Audera changes nothing else on the player: a muted player stays muted. A player that plays the run
+    leaves the run's group and stays on PlexAmp, so that a move of its group does not move the run.
     """
-    a = next((a for a in automations_dal.get_all() if a.id == automation_id), None)
-    run = a.run if a else None
-    if a is None or run is None or player_id in run.released_ids:
+    a = players_in_use(automations_dal.get_all()).get(player_id)
+    if a is None or a.run is None:
         return
+    run = a.run
     _save(a, run.model_copy(update={'released_ids': [*run.released_ids, player_id]}))
-    if player_id in run.muted_ids:
-        snap.set_client_volume(player_id, 100, muted=False)
     others = [p for p in run.previous_streams if p != player_id and p not in run.released_ids]
     if player_id in run.previous_streams and others:
         groups = {c.id: c.group_id for c in snap.get_clients()}
