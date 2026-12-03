@@ -129,14 +129,14 @@ class PlexClient:
             for item in resp.json()['MediaContainer'].get('Metadata', [])
         ]
 
-    def create_play_queue(self, server: PlexServer, playlist: Playlist) -> PlayQueue:
-        """Creates a play queue from `playlist` on the server, and returns it.
+    def create_play_queue(self, server: PlexServer, playlist: Playlist, shuffle: bool = False) -> PlayQueue:
+        """Creates a play queue from `playlist` on the server, in random order when `shuffle`, and returns it.
 
         PlexAmp plays nothing from a playlist key, so Audera gives PlexAmp a play queue.
         """
         resp = httpx.post(
             f'{server.uri}/playQueues',
-            params={'type': 'audio', 'playlistID': playlist.key, 'shuffle': '0', 'repeat': '0'},
+            params={'type': 'audio', 'playlistID': playlist.key, 'shuffle': '1' if shuffle else '0', 'repeat': '0'},
             headers={**HEADERS, 'X-Plex-Token': server.access_token},
             timeout=10,
         )

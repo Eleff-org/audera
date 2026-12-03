@@ -3261,6 +3261,18 @@ async def test_automations_page_editor_lets_the_user_choose_a_color_that_another
     assert orange.props['aria-pressed'] == 'true'
 
 
+async def test_automations_page_saves_shuffle(automations_ready, user: User):
+    automations_dal.save(_wake_up())
+    Page().load()
+    await _open_automations(user)
+    user.find(marker='automation-edit-wake').click()
+    await user.should_see(marker='automation-shuffle')
+    user.find(marker='automation-shuffle').click()
+    user.find(marker='automation-save').click()
+    await _settled(lambda: automations_dal.get_all()[0].shuffle)
+    await user.should_see('Living Room · Morning Coffee · Shuffle')
+
+
 async def test_automations_page_deletes_an_automation(automations_ready, user: User):
     automations_dal.save(_wake_up())
     Page().load()

@@ -100,10 +100,14 @@ class _PlexAmp:
 
 
 class _Plex:
+    def __init__(self):
+        self.shuffles: list[bool] = []
+
     def server(self) -> PlexServer:
         return PlexServer(name='S', uri='https://plex.example:32400', access_token='t', machine_id='m')
 
-    def create_play_queue(self, server: PlexServer, playlist: Playlist) -> PlayQueue:
+    def create_play_queue(self, server: PlexServer, playlist: Playlist, shuffle: bool) -> PlayQueue:
+        self.shuffles.append(shuffle)
         return PlayQueue(id=7, first_key=f'/library/metadata/{playlist.key}')
 
 
@@ -157,6 +161,14 @@ def test_a_schedule_starts_at_its_time(house):
     assert wake.run.muted_ids == ['office'] and snap.muted['office'] is True
     assert plexamp.played == PlayQueue(id=7, first_key='/library/metadata/11')
     assert plexamp.volumes == [0, 0]
+
+
+@pytest.mark.parametrize('shuffle', [False, True])
+def test_the_start_plays_the_playlist_in_random_order_when_the_automation_shuffles(house, shuffle):
+    snap, plexamp, plex = house
+    automations_dal.save(_wake().model_copy(update={'shuffle': shuffle}))
+    run.tick(_at(0), snap, plexamp, plex)
+    assert plex.shuffles == [shuffle]
 
 
 def test_the_volume_follows_the_fades(house):

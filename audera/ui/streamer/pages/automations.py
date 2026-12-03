@@ -191,7 +191,8 @@ def _build_card(page: 'Page', a: Automation, players: dict[str, str]) -> None:
                     f'color: var(--auto-{a.color}); background: var(--auto-{a.color}-wash)'
                 ).mark(f'automation-until-{a.id}')
         names = ', '.join(players.get(player_id, 'Unknown player') for player_id in a.player_ids)
-        ui.label(f'{names} · {a.playlist.title}').classes('text-sm text-gray-500 mt-1')
+        shuffle = ' · Shuffle' if a.shuffle else ''
+        ui.label(f'{names} · {a.playlist.title}{shuffle}').classes('text-sm text-gray-500 mt-1')
 
     async def _on_switch(e) -> None:
         if e.value == a.enabled:
@@ -282,6 +283,7 @@ def _open_editor(page: 'Page', a: Automation | None) -> None:
                 }
             with _field('Playlist'):
                 playlist_field, playlist_title = _playlist_field(state)
+                shuffle = ui.switch('Shuffle', value=a.shuffle if a else False).props('dense').mark('automation-shuffle')
             actions = ui.row(wrap=False).classes('w-full items-center gap-[18px] mt-1')
         picker = ui.column().classes('w-full gap-0')
         picker.set_visibility(False)
@@ -317,6 +319,7 @@ def _open_editor(page: 'Page', a: Automation | None) -> None:
                 volume=int(volume.value),
                 player_ids=player_ids,
                 playlist=state['playlist'],
+                shuffle=shuffle.value,
                 color=state['color'],
             )
             if await _save(page, updated):

@@ -77,16 +77,18 @@ def test_playlists_use_the_server_token():
 
 
 @respx.mock
-def test_create_play_queue_from_a_playlist():
+@pytest.mark.parametrize(('shuffle', 'param'), [(False, '0'), (True, '1')])
+def test_create_play_queue_from_a_playlist(shuffle, param):
     """The queue's id and first track come from the server's answer, and the request carries the server's token."""
     server = PlexServer(name='Svartalfheim', uri='https://plex.example:32400', access_token='server-token')
     route = respx.post('https://plex.example:32400/playQueues').mock(return_value=Response(200, json=_PLAYQUEUE))
     playlist = Playlist(key=str(_PLAYQUEUE['MediaContainer']['playQueuePlaylistID']), title='Tracks')
 
-    queue = PlexClient('account-token').create_play_queue(server, playlist)
+    queue = PlexClient('account-token').create_play_queue(server, playlist, shuffle)
 
     request = route.calls[0].request
     assert request.headers['X-Plex-Token'] == 'server-token'
     assert (request.url.params['type'], request.url.params['playlistID']) == ('audio', playlist.key)
+    assert request.url.params['shuffle'] == param
     assert queue.id == _PLAYQUEUE['MediaContainer']['playQueueID']
     assert queue.first_key == _PLAYQUEUE['MediaContainer']['Metadata'][0]['key']

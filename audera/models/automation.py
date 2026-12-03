@@ -86,6 +86,8 @@ class Automation(BaseModel):
         The players that play the automation.
     playlist: `audera.models.plex.Playlist`
         The Plex playlist.
+    shuffle: `bool`
+        Whether PlexAmp plays the playlist in random order.
     color: `Color`
         The automation's color on its card.
     run: `Run | None`
@@ -104,5 +106,6 @@ class Automation(BaseModel):
     volume: int = Field(ge=0, le=100)
     player_ids: list[str] = Field(min_length=1)
     playlist: Playlist
+    shuffle: bool = False
     color: Color
     run: Run | None = None

@@ -79,7 +79,7 @@ def begin(
             snap.set_client_volume(player_id, 100, muted=True)
     plexamp.set_volume(0)
     server = plex.server()
-    plexamp.play_playlist(server, plex.create_play_queue(server, a.playlist))
+    plexamp.play_playlist(server, plex.create_play_queue(server, a.playlist, a.shuffle))
     a = _save(a, run.model_copy(update={'state': 'playing'}))
     step(a, now, plexamp)
     return a
