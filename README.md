@@ -20,16 +20,18 @@ The **Audera Streamer** hosts a local web app for managing devices (incl. latenc
 
 <table>
 <tr>
-<td align="center" width="25%"><img src="website/assets/players.webp" alt="Players screen" width="180"></td>
-<td align="center" width="25%"><img src="website/assets/sources.webp" alt="Sources screen" width="180"></td>
-<td align="center" width="25%"><img src="website/assets/player-settings.webp" alt="Player settings screen" width="180"></td>
-<td align="center" width="25%"><img src="website/assets/dsp.webp" alt="DSP screen" width="180"></td>
+<td align="center" width="20%"><img src="website/assets/players.webp" alt="Players tab" width="180"></td>
+<td align="center" width="20%"><img src="website/assets/sources.webp" alt="Sources tab" width="180"></td>
+<td align="center" width="20%"><img src="website/assets/player-settings.webp" alt="Player settings dialog" width="180"></td>
+<td align="center" width="20%"><img src="website/assets/dsp.webp" alt="DSP page" width="180"></td>
+<td align="center" width="20%"><img src="website/assets/automations.webp" alt="Automations page" width="180"></td>
 </tr>
 <tr>
 <td align="center"><b>Players</b></td>
 <td align="center"><b>Sources</b></td>
 <td align="center"><b>Player settings</b></td>
 <td align="center"><b>DSP</b></td>
+<td align="center"><b>Automations</b></td>
 </tr>
 </table>
 
