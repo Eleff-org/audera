@@ -66,3 +66,13 @@ Audera plays one automation at a time. While an automation plays, its card shows
 <td width="50%"></td>
 </tr>
 </table>
+
+## Install on your phone
+
+Add the web app to your phone's home screen, so that Audera opens full screen with no address bar, like an app.
+
+1. Open `audera.local` in the phone's browser.
+2. On an iPhone, tap **Share**, then **Add to Home Screen**. On Android, tap **⋮**, then **Add to Home screen**.
+3. Tap the **Audera** icon on the home screen.
+
+Audera shows "Audera" on a dark screen until the web app connects to the Streamer.

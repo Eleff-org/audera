@@ -189,6 +189,7 @@ def run() -> None:
     page.load()
 
     components.theme.apply_defaults()
+    components.theme.apply_install()
 
     app.on_startup(_start)
     app.on_shutdown(scheduler.stop)

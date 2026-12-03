@@ -36,4 +36,15 @@ Per-role `font-variation-settings` live where they are used (`website/index.html
 
 - **Apps (NiceGUI):** `theme.py` serves `tokens.css` and fonts via `app.add_static_files()` and sets Quasar's slots with `app.colors()`. See `audera/ui/AGENTS.md`.
 - **Website (static):** `website/build.py` copies `tokens.css` and `fonts/` into `website/_site/brand/`, and the hand-written `website/index.html` links `brand/tokens.css` directly. The hero image uses `--radius-media` (12px) for rounded corners; the app default stays square (`--radius: 0`). See `website/AGENTS.md`.
-- **Wheel:** Hatch `force-include` in `pyproject.toml` copies `tokens.css` and `fonts/` into `audera/ui/static/brand/`; `theme.py` resolves the vendored copy first, repo-root `brand/` as fallback for editable installs.
+- **Wheel:** Hatch `force-include` in `pyproject.toml` copies `tokens.css`, `fonts/` and the `icon-*.png` files into `audera/ui/static/brand/`; `theme.py` resolves the vendored copy first, repo-root `brand/` as fallback for editable installs.
+
+## Home-screen icon
+
+`icon.svg` is the source of the web app's icon: "Audera" in Fraunces italic, paper on ink, inside the maskable safe zone. It reads `tokens.css`, so render it in a browser, not in an image viewer. After a change, render the three PNGs again from the repo root:
+
+```bash
+for size in 512 192 180; do
+  google-chrome --headless --hide-scrollbars --window-size=$size,$size --virtual-time-budget=3000 \
+    --screenshot=brand/icon-$size.png "file://$PWD/brand/icon.svg"
+done
+```

@@ -9,8 +9,9 @@ import sys
 import threading
 import time
 from types import SimpleNamespace
-from typing import Callable, TypeVar
+from typing import Callable, TypeVar, cast
 
+import httpx
 import pytest
 from nicegui import core, ui
 from nicegui.client import Client
@@ -2272,6 +2273,7 @@ async def test_run_preamble_does_not_set_script_mode(audera_home, monkeypatch, u
     Page().load()
     Client.instances.clear()  # replicate production: no pre-existing clients
     components.theme.apply_defaults()
+    components.theme.apply_install()
     assert not core.script_mode, (
         'apply_defaults() triggered script_mode by creating a NiceGUI Element. '
         'Keep it to app-level calls (app.add_static_files) and CSS.'
@@ -3771,3 +3773,32 @@ async def test_automations_page_has_no_breadcrumb(automations_ready, user: User)
     await _open_automations(user)
     assert _elements(user, marker='automations-back') == []
     assert _active_items(user) == ['automations']
+
+
+@pytest.mark.parametrize('route', ['/', '/automations', '/player/abc123/dsp'])
+async def test_each_page_carries_the_install_tags_and_the_loading_screen(automations_ready, mock_camilladsp, user: User, route):
+    """The loading screen covers the page until the page connects. Then the connect handler removes it."""
+    Page().load()
+    client = await user.open(route)
+    for tag in ('rel="manifest" href="/manifest.webmanifest"', 'rel="apple-touch-icon" href="/brand/icon-180.png"'):
+        assert tag in client.head_html
+    assert f'name="theme-color" content="{components.theme.INK}"' in client.head_html
+    assert 'id="audera-loading"' in client.body_html
+    assert components.theme.hide_loading in client.connect_handlers
+
+    scripts: list[str] = []
+    components.theme.hide_loading(cast(Client, SimpleNamespace(run_javascript=scripts.append)))
+    assert "getElementById('audera-loading')" in scripts[0] and 'remove()' in scripts[0]
+
+
+async def test_the_manifest_and_the_icons_let_a_phone_install_the_web_app(audera_home):
+    components.theme.apply_defaults()
+    components.theme.apply_install()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=core.app), base_url='http://audera.local') as http:
+        manifest = (await http.get('/manifest.webmanifest')).json()
+        assert (manifest['name'], manifest['display'], manifest['start_url']) == ('Audera', 'standalone', '/')
+        assert manifest['theme_color'] == manifest['background_color'] == components.theme.INK
+        assert [icon['sizes'] for icon in manifest['icons']] == ['192x192', '512x512']
+        for src in [icon['src'] for icon in manifest['icons']] + ['/brand/icon-180.png']:
+            response = await http.get(src)
+            assert (response.status_code, response.headers['content-type']) == (200, 'image/png')

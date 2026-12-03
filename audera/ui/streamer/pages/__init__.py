@@ -3,6 +3,7 @@
 from dotenv import load_dotenv
 from nicegui import Client, app, context, ui
 
+from audera.ui import components
 from audera.ui.streamer.pages import automations, dsp, index, players, settings, sources
 from audera.ui.streamer.pages._clients import _load_settings
 
@@ -106,6 +107,7 @@ async def _index(tab: str = 'Players', passcode: str = '') -> None:
     client = context.client
     _registry[client.id] = page
     client.on_disconnect(lambda: _registry.pop(client.id, None))
+    components.theme.install_page()
     await page.index(tab, passcode)
 
 
@@ -116,6 +118,7 @@ async def _dsp(player_id: str) -> None:
     client = context.client
     _registry[client.id] = page
     client.on_disconnect(lambda: _registry.pop(client.id, None))
+    components.theme.install_page()
     await page.dsp(player_id)
 
 
@@ -126,4 +129,5 @@ async def _automations() -> None:
     client = context.client
     _registry[client.id] = page
     client.on_disconnect(lambda: _registry.pop(client.id, None))
+    components.theme.install_page()
     await page.automations()

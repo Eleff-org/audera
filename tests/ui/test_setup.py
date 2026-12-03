@@ -39,6 +39,7 @@ async def test_pages_carry_brand_stylesheet(setup_page, user: User):
     for route in ('/', '/connect', '/finish'):
         client = await user.open(route)
         assert '/brand/tokens.css' in client.head_html
+        assert 'manifest' not in client.head_html  # only the Streamer's web app installs on a phone
 
 
 async def test_welcome_renders_player(setup_page, user: User):

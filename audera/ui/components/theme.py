@@ -6,12 +6,15 @@ CSS that applies the light palette.
 
 Call ``apply_defaults()`` once from ``run()`` before ``ui.run()``.
 Call ``apply_page()`` once per page render (after ``ui.header``).
+The streamer also calls ``apply_install()`` once and ``install_page()`` on each page, so that a phone
+can add the web app to its home screen. The setup wizard does not.
 """
 
 import importlib.resources
 from pathlib import Path
 
-from nicegui import app, ui
+from fastapi.responses import JSONResponse
+from nicegui import Client, app, ui
 
 # ---- Brand token values (duplicated from tokens.css for app.colors) ----
 # Quasar's color API takes hex strings, not CSS var() references, so these are
@@ -306,6 +309,83 @@ _PAGE_CSS = """
   .audera-error { color: var(--q-negative); font-size: 13px; text-align: center; min-height: 18px; }
 </style>
 """
+
+
+# The web app manifest. Both colors are ink, so that the phone's status bar runs into the header, and the
+# phone's own splash and the loading screen read as one screen.
+MANIFEST = {
+    'name': 'Audera',
+    'short_name': 'Audera',
+    'start_url': '/',
+    'display': 'standalone',
+    'theme_color': INK,
+    'background_color': INK,
+    'icons': [
+        {'src': f'/brand/icon-{size}.png', 'sizes': f'{size}x{size}', 'type': 'image/png', 'purpose': 'any maskable'}
+        for size in (192, 512)
+    ],
+}
+
+_INSTALL_HEAD = f"""
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/brand/icon-180.png">
+<meta name="theme-color" content="{INK}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Audera">
+<style>
+  /* The loading screen: "Audera" on ink with a thin loading bar, until the page connects. */
+  #audera-loading {{
+    position: fixed; inset: 0; z-index: 9999; background: var(--ink); color: var(--paper);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+    transition: opacity var(--duration) var(--ease);
+  }}
+  #audera-loading.audera-loaded {{ opacity: 0; pointer-events: none; }}
+  #audera-loading .audera-loading-word {{
+    font: 300 italic 44px var(--font-display); font-variation-settings: 'opsz' 40, 'SOFT' 100, 'wght' 300;
+  }}
+  #audera-loading .audera-loading-bar {{
+    width: 72px; height: 2px; overflow: hidden; background: color-mix(in srgb, var(--paper) 18%, transparent);
+  }}
+  #audera-loading .audera-loading-bar i {{
+    display: block; width: 24px; height: 100%; background: var(--paper);
+    animation: audera-loading 1.1s ease-in-out infinite alternate;
+  }}
+  @keyframes audera-loading {{ from {{ transform: translateX(0); }} to {{ transform: translateX(48px); }} }}
+</style>
+"""
+
+_LOADING_HTML = (
+    '<div id="audera-loading" aria-hidden="true">'
+    '<div class="audera-loading-word">Audera</div><div class="audera-loading-bar"><i></i></div></div>'
+)
+
+# Idempotent, because NiceGUI calls the connect handler again after a reconnect.
+_HIDE_LOADING_JS = """
+const screen = document.getElementById('audera-loading');
+if (screen) { screen.classList.add('audera-loaded'); setTimeout(() => screen.remove(), 400); }
+"""
+
+
+def apply_install() -> None:
+    """Serves the web app manifest at ``/manifest.webmanifest``. Call once from the streamer's ``run()``."""
+
+    @app.get('/manifest.webmanifest', include_in_schema=False)
+    def _manifest() -> JSONResponse:
+        return JSONResponse(MANIFEST, media_type='application/manifest+json')
+
+
+def install_page() -> None:
+    """Adds the install tags and the loading screen to the current page, and removes the screen when the page connects."""
+    ui.add_head_html(_INSTALL_HEAD)
+    ui.add_body_html(_LOADING_HTML)
+    ui.context.client.on_connect(hide_loading)
+
+
+def hide_loading(client: Client) -> None:
+    """Fades out the loading screen on `client`'s page, and removes it."""
+    client.run_javascript(_HIDE_LOADING_JS)
 
 
 def apply_page() -> None:
