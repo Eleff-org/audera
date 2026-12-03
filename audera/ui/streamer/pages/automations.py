@@ -251,6 +251,7 @@ def _open_editor(page: 'Page', a: Automation | None) -> None:
                     .classes('audera-check')
                     .mark(f'automation-player-{p.id}')
                     for p in broker.get().cache.clients
+                    if p.connected or (a is not None and p.id in a.player_ids)
                 }
             with _field('Playlist'):
                 playlist_field, playlist_title = _playlist_field(state)

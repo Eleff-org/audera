@@ -3170,6 +3170,41 @@ async def test_automations_page_changes_an_automation(automations_ready, user: U
     await user.should_see('Manual · 45 min')
 
 
+@pytest.fixture
+def ghost_player(automations_ready, mock_stream_status, monkeypatch):
+    """Snapserver also lists a disconnected client, as it keeps a stale client in its server.json."""
+    clients = [*_two_clients('g1', 'g2'), Player(id='ghost', host='', port=0, connected=False, name='audera-8b8eb5')]
+    groups = [
+        Group(id='g1', name='', client_ids=['abc123'], stream_id='Spotify'),
+        Group(id='g2', name='', client_ids=['def456', 'ghost'], stream_id='AirPlay'),
+    ]
+    _mock_groups(monkeypatch, clients, groups, stream_status=mock_stream_status)
+
+
+async def test_automations_page_editor_lists_only_connected_players(ghost_player, user: User):
+    Page().load()
+    await user.open('/automations')
+    user.find(marker='add-automation').click()
+    await _unlock(user)
+    await user.should_see(marker='automation-player-abc123')
+    assert _elements(user, marker='automation-player-def456')
+    assert _elements(user, marker='automation-player-ghost') == []
+
+
+async def test_automations_page_editor_keeps_a_disconnected_player_of_the_automation(ghost_player, user: User):
+    automations_dal.save(_wake_up(player_ids=['abc123', 'ghost']))
+    Page().load()
+    await user.open('/automations')
+    user.find(marker='automation-edit-wake').click()
+    await _unlock(user)
+    await user.should_see(marker='automation-player-ghost')
+    assert _only(user, ui.checkbox, 'automation-player-ghost').value is True
+    user.find(marker='automation-name').clear().type('Morning')
+    user.find(marker='automation-save').click()
+    await _settled(lambda: automations_dal.get_all()[0].name == 'Morning')
+    assert automations_dal.get_all()[0].player_ids == ['abc123', 'ghost']
+
+
 async def test_automations_page_deletes_an_automation(automations_ready, user: User):
     automations_dal.save(_wake_up())
     Page().load()
