@@ -58,3 +58,4 @@ Depending on the audio system you want to integrate **Audera** with, you may nee
 9. Complete the **Wi-Fi Setup** steps.
 10. Once you finish **Wi-Fi Setup**, the `Raspberry Pi` device restarts.
 11. If you set up a **Streamer**, open your Streamer web app at `audera.local` in a browser on any device connected to the same network. If you set up a **Player**, open your Streamer web app and refresh the players tab until the new **Player** appears.
+12. To open the web app like an app, add it to your phone's home screen. On an iPhone, tap **Share**, then **Add to Home Screen**. On Android, tap **⋮**, then **Add to Home screen**. Audera shows "Audera" on a dark screen until the web app connects to the Streamer.
