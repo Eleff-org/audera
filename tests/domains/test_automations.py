@@ -170,14 +170,16 @@ def _playing(id: str = 'wake', **update) -> Automation:
         started_at=_MON.replace(hour=6, minute=45),
         previous_streams={'bedroom': 'AirPlay', 'kitchen': 'PlexAmp'},
         muted_ids=['office'],
+        silent_ids=['garage'],
         released_ids=['kitchen'],
     )
     return _automation(id, name='Wake up', run=run, **update)
 
 
 def test_players_in_use_are_the_players_in_the_run_and_the_muted_players_until_they_leave():
+    """Garage was muted on PlexAmp before the start, and is in use too."""
     in_use = automations.players_in_use([_automation('idle'), _playing()])
-    assert {player_id: a.id for player_id, a in in_use.items()} == {'bedroom': 'wake', 'office': 'wake'}
+    assert {player_id: a.id for player_id, a in in_use.items()} == {'bedroom': 'wake', 'office': 'wake', 'garage': 'wake'}
 
 
 def test_check_start_shows_the_notice_when_another_automation_plays():

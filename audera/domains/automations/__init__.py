@@ -29,14 +29,14 @@ def playing(automations: list[Automation]) -> Automation | None:
 def players_in_use(automations: list[Automation]) -> dict[str, Automation]:
     """Returns the automation that uses each player, by player id.
 
-    A player is in use while the automation plays on it, or while Audera keeps it muted on PlexAmp,
-    until the player leaves the run.
+    A player is in use while the automation plays on it, or while Audera keeps it muted on PlexAmp
+    (also a player that was muted before the start), until the player leaves the run.
     """
     in_use = {}
     for a in automations:
         if a.run is None:
             continue
-        for player_id in [*a.run.previous_streams, *a.run.muted_ids]:
+        for player_id in [*a.run.previous_streams, *a.run.muted_ids, *a.run.silent_ids]:
             if player_id not in a.run.released_ids:
                 in_use[player_id] = a
     return in_use

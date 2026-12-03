@@ -3488,6 +3488,31 @@ async def test_players_tab_by_stream_shows_the_automation_chip_and_disables_the_
     assert not _only(user, ui.slider, 'player-volume-abc123').enabled
 
 
+@pytest.mark.parametrize('selection', ['mute', features.FF_DISABLED_VS_MUTE])
+async def test_players_tab_disables_a_player_that_was_muted_on_plexamp_before_the_start(
+    automations_ready, mock_stream_status, monkeypatch, user: User, selection
+):
+    """Kitchen was muted on PlexAmp before Wake up started on Living Room. Kitchen is in use too."""
+    clients = _two_clients('g1', 'g2')
+    clients[1].muted = True
+    groups = [
+        Group(id='g1', name='', client_ids=['abc123'], stream_id='PlexAmp'),
+        Group(id='g2', name='', client_ids=['def456'], stream_id='PlexAmp'),
+    ]
+    _mock_groups(monkeypatch, clients, groups, stream_status=mock_stream_status)
+    _live(mock_stream_status, 'PlexAmp')
+    started = datetime.datetime.combine(datetime.date.today(), datetime.time(6, 45))
+    automations_dal.save(
+        _wake_up(run=Run(started_at=started, state='playing', previous_streams={'abc123': 'Spotify'}, silent_ids=['def456']))
+    )
+    settings_dal.set_feature(features.PLAYER_SELECTION_KEY, selection)
+    Page().load()
+    await user.open('/')
+    await user.should_see(marker='player-automation-def456')
+    for control in ('player-dsp', 'player-settings', 'player-stream'):
+        assert not _enabled(user, f'{control}-def456')
+
+
 async def test_players_tab_by_player_keeps_the_stream_chip_disabled_beside_the_automation_chip(living_room_in_use, user: User):
     settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
     Page().load()

@@ -394,9 +394,9 @@ def _build_player_card(
                     ui.switch(value=not client.muted, on_change=lambda e: _on_enabled_change(page, client, e.value)).mark(
                         f'player-toggle-{client.id}'
                     )
-                # A disabled player's name is grayed out to reinforce the "disabled" state; its
-                # controls stay live since muting is an audio-output decision, not a configuration
-                # lock — the player still needs to be configurable for when it's re-enabled.
+                # A disabled player's name is grayed out to reinforce the "disabled" state; outside an
+                # automation its controls stay live since muting is an audio-output decision, not a
+                # configuration lock — the player still needs to be configurable for when it's re-enabled.
                 name_label = ui.label(client.name).classes('font-medium truncate').mark(f'player-name-{client.id}')
                 if minimized:
                     name_label.classes('text-gray-400')
@@ -417,8 +417,8 @@ def _build_player_card(
                 # marker.
                 if by_stream:
                     _build_move_button(page, client, assignment, status)
-                # DSP and settings stay live on a disabled player: muting is an audio-output
-                # decision, not a configuration lock, and the player still needs to be
+                # DSP and settings stay live on a disabled player outside an automation: muting is an
+                # audio-output decision, not a configuration lock, and the player still needs to be
                 # configurable for when it's re-enabled.
                 (
                     ui.button(on_click=lambda: ui.navigate.to(f'/player/{client.id}/dsp'))

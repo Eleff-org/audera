@@ -35,16 +35,23 @@ def _save(a: Automation, run: Run | None) -> Automation:
 
 
 def _record(a: Automation, now: datetime.datetime, snap: SnapserverClient, plexamp: PlexAmpClient) -> Run:
-    """Saves the players' streams, the players to mute and unmute and PlexAmp's volume, before any change."""
+    """Saves the players' streams, the players to mute and unmute, the muted players and PlexAmp's volume, before any change."""
     streams = {group.id: group.stream_id for group in snap.get_groups()}
     clients = [c for c in snap.get_clients() if c.connected and c.group_id in streams]
     previous = {c.id: streams[c.group_id] for c in clients if c.id in a.player_ids}
-    muted = [c.id for c in clients if c.id not in a.player_ids and streams[c.group_id] == PLEXAMP and not c.muted]
+    others = [c for c in clients if c.id not in a.player_ids and streams[c.group_id] == PLEXAMP]
+    muted = [c.id for c in others if not c.muted]
+    silent = [c.id for c in others if c.muted]
     # shortcut: covers the Mute switch only; a chosen player at volume 0 (CamillaDSP) stays silent. Add a CamillaDSP
     # client here if users hit it.
     unmuted = [c.id for c in clients if c.id in a.player_ids and c.muted]
     run = Run(
-        started_at=now, previous_streams=previous, muted_ids=muted, unmuted_ids=unmuted, previous_volume=plexamp.get_volume()
+        started_at=now,
+        previous_streams=previous,
+        muted_ids=muted,
+        silent_ids=silent,
+        unmuted_ids=unmuted,
+        previous_volume=plexamp.get_volume(),
     )
     _save(a, run)
     return run

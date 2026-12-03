@@ -189,6 +189,17 @@ def test_a_muted_chosen_player_plays_and_is_muted_again_at_the_end(house):
     assert snap.muted['kitchen'] is True
 
 
+def test_a_player_muted_on_plexamp_before_the_start_is_kept_muted_after_the_end(house):
+    snap, plexamp, plex = house
+    snap.muted['office'] = True
+    run.tick(_at(0), snap, plexamp, plex)
+    wake = _wake()
+    assert wake.run is not None and (wake.run.muted_ids, wake.run.silent_ids) == ([], ['office'])
+
+    run.tick(_at(30), snap, plexamp, plex)
+    assert snap.muted['office'] is True
+
+
 def test_a_player_stays_on_plexamp_when_its_stream_no_longer_runs(house):
     snap, plexamp, plex = house
     run.tick(_at(0), snap, plexamp, plex)
