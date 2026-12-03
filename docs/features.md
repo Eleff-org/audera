@@ -8,7 +8,7 @@ The toolbar at the bottom of the web app opens Players, Sources, Automations and
 <tr>
 <td align="center" width="50%" valign="top">
 
-<img src="../website/assets/players.webp" alt="Players tab showing players in one synchronized stream, each with its own volume, while an automation plays" width="260">
+<img src="../website/assets/players.webp" alt="Players tab showing players in one stream, each with an on/off switch and its own volume in dB, while an automation is playing" width="260">
 
 **Players** - _Listen to **Audera** everywhere_
 
@@ -37,7 +37,7 @@ Rename a player and manage per-player timing to compensate for room accoustics a
 </td>
 <td align="center" width="50%" valign="top">
 
-<img src="../website/assets/dsp.webp" alt="DSP page with parametric EQ bands, the response curve and the pre-amp" width="260">
+<img src="../website/assets/dsp.webp" alt="DSP page with the pre-amp, the response curve and three bands, with the first band open for editing" width="260">
 
 **DSP** - _Per-room correction_
 
@@ -48,7 +48,7 @@ Configure a parametric EQ per player via presets, imported configs, or crafted b
 <tr>
 <td align="center" width="50%" valign="top">
 
-<img src="../website/assets/automations.webp" alt="Automations page with a Schedule automation and a Manual automation that plays now, each with a Plex playlist on chosen players" width="260">
+<img src="../website/assets/automations.webp" alt="Automations page with a Schedule automation and a Manual automation that is playing, each with a Plex playlist on chosen players" width="260">
 
 **Automations** - _Music at the times you choose_
 
