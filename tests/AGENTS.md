@@ -23,7 +23,7 @@ Use the `audera_home` fixture from `conftest.py`: it monkeypatches the module-le
 
 ## Systemd lane
 
-`tests/systemd/` boots real systemd as PID 1 in a privileged container and `docker exec`s an inner pytest per module under `inside/`; the code under test runs *inside*. It is the only lane that observes a unit start, stop, or fail to stop, so it is authoritative where lanes disagree. Each `inside/test_*.py` docstring states what it pins. Run with `uv run pytest -m systemd -v` (opt-in, requires Docker); `-m systemd` *overrides* `addopts` rather than appending, which is why the driver passes the same flag to the inner pytest.
+`tests/systemd/` boots real systemd as PID 1 in a privileged container and `docker exec`s an inner pytest per module under `inside/`; the code under test runs *inside*. It is the only lane that observes a unit start, stop, or fail to stop, so it is authoritative where lanes disagree. Each `inside/test_*.py` docstring states what it pins. Run with `uv run pytest -m systemd -v` (opt-in, requires Docker); `-m systemd` *overrides* `addopts` rather than appending, which is why the driver passes the same flag to the inner pytest. Run it before each push when the change touches `audera/services/` or `os/dietpi/`.
 
 ## Fixtures
 
