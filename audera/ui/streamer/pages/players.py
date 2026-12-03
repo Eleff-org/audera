@@ -20,6 +20,7 @@ from audera.ui.streamer.pages._shared import (
     all_automations,
     apply_volume,
     close_dialog,
+    connected,
     enabled_ids,
     label,
     notify_failure,
@@ -121,7 +122,7 @@ def _assignment(
 
     # Connected only, matching the tab's own contents, so the caption does not name a player that
     # appears nowhere on screen.
-    siblings = sum(1 for other in clients if other.connected and other.id != client.id and other.group_id == client.group_id)
+    siblings = sum(1 for other in connected(clients) if other.id != client.id and other.group_id == client.group_id)
     in_use_by = automations.players_in_use(all_automations).get(client.id)
     return _Assignment(
         stream_id, destinations, siblings if client.group_id else 0, in_use_by, automations.playing(all_automations)
@@ -265,7 +266,7 @@ def build_players_tab(page: 'Page') -> None:
         return
 
     clients = state.clients
-    connected_clients = [c for c in clients if c.connected]
+    connected_clients = connected(clients)
     if not connected_clients:
         ui.label('No Snapcast clients found.').classes('text-gray-500')
         return

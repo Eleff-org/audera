@@ -10,6 +10,7 @@ from audera.dal import volume as volume_dal
 from audera.domains.sources import CATALOG
 from audera.errors import CommandError
 from audera.models.automation import Automation
+from audera.models.player import Player
 from audera.models.settings import Settings
 from audera.ui.streamer.pages._clients import _snapserver
 
@@ -40,6 +41,11 @@ def all_automations() -> list[Automation]:
         return automations_dal.get_all()
     except CommandError:
         return []
+
+
+def connected(clients: list[Player]) -> list[Player]:
+    """Returns the players in `clients` that are connected to Snapserver, in order."""
+    return [c for c in clients if c.connected]
 
 
 def enabled_ids() -> list[str]:

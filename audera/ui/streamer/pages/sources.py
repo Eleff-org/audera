@@ -18,7 +18,15 @@ from audera.ui import components
 from audera.ui.streamer import broker, commands
 from audera.ui.streamer.pages import _plex
 from audera.ui.streamer.pages._clients import _snapserver
-from audera.ui.streamer.pages._shared import close_dialog, enabled_ids, label, notify_failure, status_dot, stream_state
+from audera.ui.streamer.pages._shared import (
+    close_dialog,
+    connected,
+    enabled_ids,
+    label,
+    notify_failure,
+    status_dot,
+    stream_state,
+)
 from audera.ui.streamer.pages.automations import READ_FAILED
 
 if TYPE_CHECKING:
@@ -491,7 +499,7 @@ def _attached_players(page: 'Page', source_id: str) -> list[Player]:
         # An unreachable Snapserver has no listeners to strand, so the disable proceeds without
         # the dialog.
         return []
-    return [client for client in clients if client.connected and client.group_id in group_ids]
+    return [client for client in connected(clients) if client.group_id in group_ids]
 
 
 def _open_disable_dialog(

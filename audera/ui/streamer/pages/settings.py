@@ -15,7 +15,14 @@ from audera.models.balance import ReferenceBalance
 from audera.ui import components, features
 from audera.ui.streamer import broker, commands
 from audera.ui.streamer.pages._clients import _camilladsp
-from audera.ui.streamer.pages._shared import all_automations, apply_volume, close_dialog, notify_failure, status_dot
+from audera.ui.streamer.pages._shared import (
+    all_automations,
+    apply_volume,
+    close_dialog,
+    connected,
+    notify_failure,
+    status_dot,
+)
 
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
@@ -34,10 +41,10 @@ def _at_reference() -> bool:
     except CommandError:
         return False
     cache = broker.get().cache
-    connected = [player for player in cache.clients if player.connected]
-    if not connected:
+    players = connected(cache.clients)
+    if not players:
         return False
-    return all(player.id in ref and cache.volumes.get(player.id) == ref[player.id] for player in connected)
+    return all(player.id in ref and cache.volumes.get(player.id) == ref[player.id] for player in players)
 
 
 def build_settings_tab(page: 'Page') -> None:
@@ -191,9 +198,8 @@ async def _on_restore_reference_balance(page: 'Page') -> None:
         return
 
     in_use = automations.players_in_use(await asyncio.to_thread(all_automations))
-    connected = [player for player in broker.get().cache.clients if player.connected]
     restored = 0
-    for player in connected:
+    for player in connected(broker.get().cache.clients):
         percent = ref.volumes.get(player.id)
         if percent is None or player.id in in_use:
             continue
