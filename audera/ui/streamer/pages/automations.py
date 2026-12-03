@@ -364,7 +364,7 @@ def _segmented(options: dict, value: object) -> ui.toggle:
 
 
 def _color_row(state: dict, used_by: dict[Color, str]) -> None:
-    """Renders the color swatches. A color that another automation uses is dimmed, with its name as the tooltip."""
+    """Renders the color swatches. A color that another automation uses shows its name as the tooltip."""
     swatches: dict[str, ui.element] = {}
 
     def _pick(color: str) -> None:
@@ -377,7 +377,7 @@ def _color_row(state: dict, used_by: dict[Color, str]) -> None:
             swatch = ui.element('button').classes('audera-swatch').style(f'background: var(--auto-{color})')
             swatch.props(f'type=button aria-label={color.capitalize()}')
             if color in used_by:
-                swatch.classes('audera-used').props(f'title="Used by {used_by[color]}"')
+                swatch.props(f'title="Used by {used_by[color]}"')
             swatch.on('click', lambda c=color: _pick(c))
             swatches[color] = swatch.mark(f'automation-color-{color}')
     _pick(state['color'])

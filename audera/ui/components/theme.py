@@ -222,7 +222,6 @@ _PAGE_CSS = """
     width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
   }
   .audera-swatch[aria-pressed='true'] { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .audera-swatch.audera-used { opacity: .3; }
   .audera-day {
     display: inline-block; border: 1px solid var(--rule-strong); padding: 3px 9px; font-size: 13px;
     margin: 0 4px 4px 0; background: none; color: var(--ink); cursor: pointer;

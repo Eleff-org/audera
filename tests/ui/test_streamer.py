@@ -3249,6 +3249,18 @@ async def test_automations_page_editor_keeps_a_disconnected_player_of_the_automa
     assert automations_dal.get_all()[0].player_ids == ['abc123', 'ghost']
 
 
+async def test_automations_page_editor_lets_the_user_choose_a_color_that_another_automation_uses(automations_ready, user: User):
+    automations_dal.save(_wake_up())
+    Page().load()
+    await _open_automations(user)
+    user.find(marker='add-automation').click()
+    await user.should_see(marker='automation-color-orange')
+    orange = _only(user, ui.element, 'automation-color-orange')
+    assert (orange.props['title'], 'audera-used' in orange.classes) == ('Used by Wake up', False)
+    user.find(marker='automation-color-orange').click()
+    assert orange.props['aria-pressed'] == 'true'
+
+
 async def test_automations_page_deletes_an_automation(automations_ready, user: User):
     automations_dal.save(_wake_up())
     Page().load()
