@@ -247,6 +247,10 @@ _PAGE_CSS = """
     content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--ink);
   }
 
+  /* Notices (components/callout.py): a square wash with no bar, icon or title. */
+  .audera-notice { padding: 10px 12px; font-size: 14px; color: var(--ink-2); }
+  .audera-notice .q-btn { margin-top: 6px; }
+
   /* Household passcode: a centered PIN field, and the error under it. */
   .audera-pin { width: 160px; margin: 18px auto 6px; }
   .audera-pin .q-field__control { height: auto; min-height: 0; }

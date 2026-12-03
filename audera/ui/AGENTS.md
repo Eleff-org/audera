@@ -22,7 +22,7 @@ A page under Settings, such as the Automations page, opens from a row on the Set
 - Page and callback methods are `async`; wrap blocking I/O in `asyncio.to_thread`.
 - Poll with `ui.timer(interval, callback)`.
 - Notify with `ui.notify(msg, position='top-right', type='positive'|'negative'|'warning')`.
-- Show an empty or blocked state of a page with `components.callout.info(html)`.
+- Show an empty or blocked state of a page with `components.callout.show(html, kind)`: `warning` for a state that asks the user to act, `info` otherwise.
 - Write each button label in sentence case. `components/theme.py` shows a button label as written; only the tabs are uppercase.
 - Make a field for digits with `components.passcode.field(label)`, which sets `inputmode=numeric`, so a phone opens its number keypad.
 - While the page is locked, disable every control on a player card that is in use by an automation, with `set_enabled(False)`. The automation chip is the one control that stays enabled, and it unlocks the page (`players._build_automation_chip`).

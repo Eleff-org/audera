@@ -3032,15 +3032,20 @@ async def _open_automations(user: User) -> None:
 
 
 @pytest.mark.parametrize(
-    ('state', 'message'),
+    ('state', 'message', 'kind'),
     [
-        pytest.param('no-passcode', 'Set a household passcode in Settings to add an automation.', id='no-passcode'),
-        pytest.param('plexamp-off', 'Turn on PlexAmp in Sources to use automations.', id='plexamp-off'),
-        pytest.param('no-token', 'Connect Plex, so that Audera can show your playlists.', id='no-plex-token'),
-        pytest.param('empty', 'An automation plays a PlexAmp playlist', id='no-automations'),
+        pytest.param('no-passcode', 'Set a household passcode in Settings to use automations.', 'warning', id='no-passcode'),
+        pytest.param('plexamp-off', 'Turn on PlexAmp in Sources to use automations.', 'warning', id='plexamp-off'),
+        pytest.param('no-token', 'Connect Plex, so that Audera can show your playlists.', 'warning', id='no-plex-token'),
+        pytest.param(
+            'empty',
+            'An automation plays a PlexAmp playlist on a group of players. Automations start manually or at a scheduled time.',
+            'info',
+            id='no-automations',
+        ),
     ],
 )
-async def test_automations_page_shows_an_info_callout_for_each_blocked_state(automations_ready, user: User, state, message):
+async def test_automations_page_shows_a_notice_for_each_blocked_state(automations_ready, user: User, state, message, kind):
     if state == 'no-passcode':
         household.reset_passcode()
     elif state == 'plexamp-off':
@@ -3053,8 +3058,10 @@ async def test_automations_page_shows_an_info_callout_for_each_blocked_state(aut
         await _unlock(user)
         await user.should_see(message)
         await user.should_see(marker='add-automation')
+        assert _elements(user, marker=f'notice-{kind}')
         return
     await user.should_see(message)
+    assert _elements(user, marker=f'notice-{kind}')
     await user.should_not_see(marker='add-automation')
     assert _elements(user, marker='passcode') == []  # a blocked state protects nothing
 
@@ -3162,6 +3169,7 @@ async def test_automations_page_shows_the_automations_only_after_the_passcode(au
     assert _elements(user, marker='automation-wake') == []
     user.find('Cancel').click()
     await user.should_see('Enter the household passcode to see the automations.')
+    assert _elements(user, marker='notice-warning')
     assert _elements(user, marker='automation-wake') == []
     assert _elements(user, marker='add-automation') == []
 

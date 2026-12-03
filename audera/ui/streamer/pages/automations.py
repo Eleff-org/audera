@@ -32,13 +32,12 @@ from audera.ui.streamer.pages._shared import close_dialog, notify_failure, unloc
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
 
-NO_PASSCODE_MESSAGE = 'Set a household passcode in Settings to add an automation.'
+NO_PASSCODE_MESSAGE = 'Set a household passcode in Settings to use automations.'
 PLEXAMP_OFF_MESSAGE = 'Turn on PlexAmp in Sources to use automations.'
 NO_PLEX_MESSAGE = 'Connect Plex, so that Audera can show your playlists.'
 LOCKED_MESSAGE = 'Enter the household passcode to see the automations.'
 EMPTY_MESSAGE = (
-    'An automation plays a PlexAmp playlist on the players you choose, on a schedule or when you start it, '
-    'and fades the volume in and out.'
+    'An automation plays a PlexAmp playlist on a group of players. Automations start manually or at a scheduled time.'
 )
 
 SETTINGS_URL = '/?tab=Settings'
@@ -120,10 +119,8 @@ def build(page: 'Page') -> None:
         return
     if not page._unlocked:
         if not page._dialog_open:
-            with components.callout.info(LOCKED_MESSAGE):
-                ui.button('Unlock', on_click=lambda: _on_unlock(page)).props('flat dense').classes('mt-1').mark(
-                    'automations-unlock'
-                )
+            with components.callout.show(LOCKED_MESSAGE, 'warning'):
+                ui.button('Unlock', on_click=lambda: _on_unlock(page)).props('dense').mark('automations-unlock')
         return
 
     try:
@@ -132,7 +129,7 @@ def build(page: 'Page') -> None:
         notify_failure('Could not read the automations', exc)
         return
     if not all_:
-        components.callout.info(EMPTY_MESSAGE)
+        components.callout.show(EMPTY_MESSAGE)
     with ui.row().classes('w-full justify-end'):
         ui.button('+ Add automation', on_click=lambda: _open_editor(page, None)).props('flat dense').mark('add-automation')
     players = {p.id: p.name for p in broker.get().cache.clients}
@@ -143,14 +140,14 @@ def build(page: 'Page') -> None:
 def _build_blocked(page: 'Page', blocked: Blocked) -> None:
     """Renders the notice for a blocked state, with the button that opens the fix."""
     if blocked == 'no-passcode':
-        with components.callout.info(NO_PASSCODE_MESSAGE):
-            _callout_button('Set passcode', f'{SETTINGS_URL}&passcode=set').mark('set-passcode-link')
+        with components.callout.show(NO_PASSCODE_MESSAGE, 'warning'):
+            _notice_button('Set passcode', f'{SETTINGS_URL}&passcode=set').mark('set-passcode-link')
     elif blocked == 'plexamp-off':
-        with components.callout.info(PLEXAMP_OFF_MESSAGE):
-            _callout_button('Go to Sources', '/?tab=Sources').mark('go-to-sources')
+        with components.callout.show(PLEXAMP_OFF_MESSAGE, 'warning'):
+            _notice_button('Go to Sources', '/?tab=Sources').mark('go-to-sources')
     else:
-        with components.callout.info(NO_PLEX_MESSAGE):
-            button = ui.button('Connect Plex').props('dense').classes('mt-1').mark('connect-plex')
+        with components.callout.show(NO_PLEX_MESSAGE, 'warning'):
+            button = ui.button('Connect Plex').props('dense').mark('connect-plex')
             link = ui.link("Didn't open? Click here to authorize with Plex", '#', new_tab=True).classes('text-sm mt-1')
             link.mark('connect-plex-link').set_visibility(False)
             button.on_click(lambda: _on_connect_plex(page, button, link))
@@ -162,9 +159,9 @@ async def _on_unlock(page: 'Page') -> None:
         page._build_automations_page.refresh()
 
 
-def _callout_button(text: str, url: str) -> ui.button:
-    """Returns a flat button under a callout's text, which opens `url`."""
-    return ui.button(text, on_click=lambda: ui.navigate.to(url)).props('flat dense').classes('mt-1')
+def _notice_button(text: str, url: str) -> ui.button:
+    """Returns a button under a notice's text, which opens `url`."""
+    return ui.button(text, on_click=lambda: ui.navigate.to(url)).props('dense')
 
 
 def _build_card(page: 'Page', a: Automation, players: dict[str, str]) -> None:
