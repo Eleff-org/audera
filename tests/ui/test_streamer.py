@@ -9,8 +9,9 @@ import sys
 import threading
 import time
 from types import SimpleNamespace
-from typing import Callable, TypeVar
+from typing import Callable, TypeVar, cast
 
+import httpx
 import pytest
 from nicegui import core, ui
 from nicegui.client import Client
@@ -674,7 +675,7 @@ def _chip(user: User, source_id: str) -> str:
 async def test_sources_tab_renders_a_card_per_catalog_entry(audera_home, mock_snapserver_empty, mock_stream_status, user: User):
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     for source in CATALOG:
         await user.should_see(source.label)
         await user.should_see(source.description)
@@ -689,7 +690,7 @@ async def test_sources_tab_fresh_device_enables_exactly_one_source(
 ):
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     on = [source.id for source in CATALOG if _only(user, ui.switch, f'source-toggle-{source.id}').value]
     # No `sources.json` has been written, so the tab renders the bootstrap set the flashed
     # image's systemd state already mirrors.
@@ -710,7 +711,7 @@ async def test_sources_tab_adopts_the_running_streams_on_first_load(
     mock_stream_status['PlexAmp'] = 'playing'
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     assert sources_dal.get_enabled() == ['PlexAmp']
     assert _chip(user, 'PlexAmp') == 'playing'
 
@@ -728,7 +729,7 @@ async def test_sources_tab_adoption_precedes_the_next_conf_render(
     mock_stream_status['PlexAmp'] = 'playing'
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-Spotify').click()
     await user.should_see('Spotify Connect enabled')
     written = snapserver_conf.read_text(encoding='utf-8')
@@ -809,7 +810,7 @@ async def test_sources_tab_chip_ladder(
     monkeypatch.setattr(streamer_plex, '_plexamp_state', lambda: plexamp_state)
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     assert _chip(user, source_id) == expected
 
 
@@ -845,7 +846,7 @@ async def test_sources_tab_a_recorded_setup_outranks_the_live_probe(
     mock_stream_status['PlexAmp'] = 'idle'
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     assert _chip(user, 'PlexAmp') == 'idle'
     assert probes == []
     assert _elements(user, marker='plex-connect') == []
@@ -863,7 +864,7 @@ async def test_sources_tab_disabling_a_source_discards_its_setup_record(
     sources_dal.set_setup_complete('PlexAmp', True)
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     # The one connected player is listening to Spotify, so nothing is attached to PlexAmp and the
     # disable runs without the destination dialog.
     user.find(marker='source-toggle-PlexAmp').click()
@@ -879,7 +880,7 @@ async def test_sources_tab_unclaimed_plexamp_shows_setup_required_and_the_claim_
     monkeypatch.setattr(streamer_plex, '_plexamp_state', lambda: 'unclaimed')
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     assert _chip(user, 'PlexAmp') == 'setup required'
     await user.should_see(marker='plex-connect')
 
@@ -905,7 +906,7 @@ async def test_claim_flow_releases_in_flight_when_a_rebuild_deletes_the_panel(
     Page().load()
     await user.open('/')
     page = _page(user)
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     await user.should_see(marker='plex-connect')
 
     user.find(marker='plex-connect').click()
@@ -935,7 +936,7 @@ async def test_claim_flow_keeps_the_plex_token(audera_home, mock_snapserver_empt
 
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     user.find(marker='plex-connect').click()
     await _settled(lambda: bool(claimed), timeout=5)
     assert claimed == ['claim-token']
@@ -957,7 +958,7 @@ async def test_sources_tab_claimed_plexamp_without_a_claim_conf_shows_its_stream
     mock_stream_status['PlexAmp'] = 'idle'
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     assert not os.path.exists(streamer_plex.PLEXAMP_CLAIM_CONF)
     assert _chip(user, 'PlexAmp') == 'idle'
     await user.should_see('Open PlexAmp')
@@ -973,7 +974,7 @@ async def test_sources_tab_starting_plexamp_offers_no_claim_button(
     monkeypatch.setattr(streamer_plex, '_plexamp_state', lambda: 'starting')
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     assert _chip(user, 'PlexAmp') == 'starting'
     await user.should_see('PlexAmp is starting')
     assert _elements(user, marker='plex-connect') == []
@@ -994,7 +995,7 @@ async def test_sources_tab_starting_plexamp_repaints_once_the_port_opens(
     monkeypatch.setattr(streamer_plex, '_STARTING_POLL', 0.05)
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     assert _chip(user, 'PlexAmp') == 'starting'
 
     state['value'] = 'claimed'
@@ -1067,7 +1068,7 @@ async def test_sources_tab_uncatalogued_id_renders_no_card(audera_home, mock_sna
     _seed_sources('AirPlay', 'Ghost')
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     assert _elements(user, marker='source-card-Ghost') == []
     assert len(_elements(user, marker='source-card')) == len(CATALOG)
 
@@ -1084,7 +1085,7 @@ async def test_sources_tab_render_does_not_probe_a_disabled_source(
     monkeypatch.setattr(streamer_plex, '_plexamp_state', _plexamp_state)
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     # The chip ladder reaches the setup probe only for an enabled source. PlexAmp ships disabled,
     # so a freshly flashed device renders this tab with no `systemctl is-active`.
     assert probes == []
@@ -1095,7 +1096,7 @@ async def test_sources_tab_last_enabled_source_cannot_be_switched_off(
 ):
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     switch = _only(user, ui.switch, 'source-toggle-AirPlay')
     assert not switch.enabled
     # Scoped to the switch, since each status dot also carries a tooltip.
@@ -1109,7 +1110,7 @@ async def test_sources_tab_uncatalogued_id_does_not_count_toward_the_guard(
     _seed_sources('AirPlay', 'Ghost')
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     # 'Ghost' is stored but renders nothing and feeds nothing, so AirPlay is still the last
     # source Snapserver would have and its switch stays locked.
     assert not _only(user, ui.switch, 'source-toggle-AirPlay').enabled
@@ -1121,7 +1122,7 @@ async def test_sources_tab_disabling_a_stale_last_source_never_renders_a_conf(
     _seed_sources('AirPlay', 'Spotify')
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     # The card rendered with two sources enabled, so its switch is live. Another tab disabled
     # Spotify in the meantime; re-reading the enabled set keeps this click from reaching
     # `render_snapserver()`'s `ValueError`.
@@ -1137,7 +1138,7 @@ async def test_sources_tab_enable_writes_the_rendered_conf(
 ):
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-Spotify').click()
     await user.should_see('Spotify Connect enabled')
     written = snapserver_conf.read_text(encoding='utf-8')
@@ -1157,7 +1158,7 @@ async def test_sources_tab_enable_waits_for_snapserver_before_repainting_the_chi
 
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
 
     # The readiness wait polls SnapserverClient.get_stream_status until it is non-empty. Model
     # Snapserver still coming up after a restart on that probe — the operation the loop actually
@@ -1196,14 +1197,14 @@ async def test_sources_tab_repaints_on_activation(audera_home, mock_snapserver_e
     mock_stream_status['AirPlay'] = 'idle'
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     assert _chip(user, 'AirPlay') == 'idle'
 
     # NiceGUI builds every tab panel eagerly at page load, so without a repaint on activation
     # this still reads the word the tab was built with.
     mock_stream_status['AirPlay'] = 'playing'
-    user.find('Players').click()
-    user.find('Sources').click()
+    user.find(marker='toolbar-players').click()
+    user.find(marker='toolbar-sources').click()
     # `refresh()` returns an `AwaitableResponse`, which defers the rebuild to a background task, so
     # an un-yielded assertion here reads the old chip whether or not the repaint was requested.
     await _settled(lambda: _chip(user, 'AirPlay') == 'playing')
@@ -1225,16 +1226,16 @@ async def test_sources_tab_activation_repaints_nothing_during_a_claim(
     Page().load()
     await user.open('/')
     page = _page(user)
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
 
     page._claim_in_flight = True
     before = len(reads)
-    user.find('Players').click()
-    user.find('Sources').click()
+    user.find(marker='toolbar-players').click()
+    user.find(marker='toolbar-sources').click()
 
     page._claim_in_flight = False
-    user.find('Players').click()
-    user.find('Sources').click()
+    user.find(marker='toolbar-players').click()
+    user.find(marker='toolbar-sources').click()
     await _settled(lambda: len(reads) > before)
     assert len(reads) == before + 1
 
@@ -1245,7 +1246,7 @@ async def test_sources_tab_disable_without_listeners_opens_no_dialog(
     _seed_sources('AirPlay', 'Spotify')
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     # The one connected player is listening to Spotify, so nothing is attached to AirPlay.
     user.find(marker='source-toggle-AirPlay').click()
     await user.should_see('AirPlay 2 disabled')
@@ -1262,7 +1263,7 @@ async def test_sources_tab_disable_with_listeners_names_them_and_offers_a_destin
     _live(mock_stream_status, 'AirPlay')
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-Spotify').click()
     await user.should_see('Living Room is listening to Spotify Connect.')
     await user.should_see(marker='disable-destination')
@@ -1285,7 +1286,7 @@ async def test_sources_tab_disable_moves_the_listener_to_the_chosen_destination(
     _live(mock_stream_status, 'AirPlay')
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-Spotify').click()
     await user.should_see('Disable Spotify Connect')
     user.find(marker='disable-confirm').click()
@@ -1300,7 +1301,7 @@ async def test_sources_tab_disable_destination_defaults_to_the_snapserver_fallba
     _live(mock_stream_status, 'AirPlay', 'PlexAmp')
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-Spotify').click()
     await user.should_see('Disable Spotify Connect')
     # The destination Snapserver would pick on its own, stated in the dialog rather than left to
@@ -1315,7 +1316,7 @@ async def test_sources_tab_disable_destination_options_exclude_uncatalogued_ids(
     _live(mock_stream_status, 'AirPlay')
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-Spotify').click()
     await user.should_see('Disable Spotify Connect')
     # 'Ghost' feeds no stream, so offering it as a destination would strand the group.
@@ -1330,7 +1331,7 @@ async def test_sources_tab_disable_destination_options_exclude_sources_that_are_
     mock_stream_status['AirPlay'] = 'disabled'
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-Spotify').click()
     await user.should_see('Disable Spotify Connect')
     # Enabled does not imply running. AirPlay is enabled but Snapserver is not feeding it, so
@@ -1344,7 +1345,7 @@ async def test_sources_tab_disable_without_a_live_destination_says_so_and_procee
     _seed_sources('AirPlay', 'Spotify')
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-Spotify').click()
     await user.should_see(marker='disable-no-destination')
     assert _elements(user, marker='disable-destination') == []
@@ -1367,7 +1368,7 @@ async def test_sources_tab_failed_reassignment_aborts_before_the_dal_write(
     _live(mock_stream_status, 'AirPlay')
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-Spotify').click()
     await user.should_see('Disable Spotify Connect')
     user.find(marker='disable-confirm').click()
@@ -1383,7 +1384,7 @@ async def test_sources_tab_cancelling_the_disable_dialog_restores_the_toggle(
     _seed_sources('AirPlay', 'Spotify')
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-Spotify').click()
     await user.should_see('Disable Spotify Connect')
     user.find('Cancel').click()
@@ -1406,7 +1407,7 @@ async def test_sources_tab_restart_failure_leaves_the_new_state_in_place(
     monkeypatch.setattr(system, 'systemctl', _systemctl)
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-Spotify').click()
     await user.should_see('Spotify Connect is enabled, but applying it failed')
     # The failure rolls forward: the intent and the conf stay at the new state, and the chip on
@@ -1427,7 +1428,7 @@ async def test_sources_tab_failure_surfaces_stderr_not_the_exit_status(
     monkeypatch.setattr(streamer_plex, '_plexamp_state', lambda: 'unclaimed')
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-PlexAmp').click()
     await user.should_see('Job for plexamp.service failed.')
     await user.should_not_see('non-zero exit status')
@@ -1453,7 +1454,7 @@ async def test_sources_tab_toggle_warns_that_playback_is_interrupted(
     _seed_sources(*seeded)
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     user.find(marker=f'source-toggle-{source_id}').click()
     await user.should_see(sources._INTERRUPTION_MESSAGE)
 
@@ -2091,7 +2092,7 @@ async def test_settings_tab_switching_the_grouping_relayouts_the_players_tab(
     Page().load()
     await user.open('/')
     await user.should_see(marker='player-stream-abc123')
-    user.find('Settings').click()
+    user.find(marker='toolbar-settings').click()
     with user:
         user.find(kind=ui.toggle, content='By stream').elements.pop().value = features.FF_GROUPING_BY_STREAM
     await _settled(lambda: _elements(user, marker='player-move-abc123') != [])
@@ -2114,7 +2115,7 @@ async def test_settings_dialog_no_longer_shows_the_group_id(audera_home, mock_sn
 async def test_settings_tab_shows_feature_groups(audera_home, mock_snapserver_empty, user: User):
     Page().load()
     await user.open('/')
-    user.find('Settings').click()
+    user.find(marker='toolbar-settings').click()
     for feature in features.FEATURES:
         await user.should_see(feature.label)
         for option in feature.options:
@@ -2132,7 +2133,7 @@ async def test_settings_tab_selecting_option_persists_to_dal(audera_home, mock_s
     """
     Page().load()
     await user.open('/')
-    user.find('Settings').click()
+    user.find(marker='toolbar-settings').click()
     with user:
         user.find(kind=ui.toggle, content='Disabled toggle').elements.pop().value = 'disabled'
     await _settled(lambda: settings_dal.get().features['player_selection'] == 'disabled')
@@ -2152,7 +2153,7 @@ async def test_settings_first_load_seeds_default_features(audera_home, mock_snap
 async def test_settings_tab_restore_disabled_until_a_balance_is_saved(audera_home, mock_snapserver_two_players, user: User):
     Page().load()
     await user.open('/')
-    user.find('Settings').click()
+    user.find(marker='toolbar-settings').click()
     assert not user.find(kind=ui.button, marker='restore-reference').elements.pop().enabled
 
 
@@ -2161,7 +2162,7 @@ async def test_settings_tab_save_reference_balance_captures_current_volumes(
 ):
     Page().load()
     await user.open('/')
-    user.find('Settings').click()
+    user.find(marker='toolbar-settings').click()
     user.find(marker='save-reference').click()
     await _settled(balance_dal.exists)
     assert balance_dal.get().volumes == {'abc123': 80, 'def456': 80}
@@ -2170,7 +2171,7 @@ async def test_settings_tab_save_reference_balance_captures_current_volumes(
 async def test_settings_tab_save_enables_restore(audera_home, mock_snapserver_two_players, user: User):
     Page().load()
     await user.open('/')
-    user.find('Settings').click()
+    user.find(marker='toolbar-settings').click()
     user.find(marker='save-reference').click()
     await _settled(lambda: user.find(kind=ui.button, marker='restore-reference').elements.pop().enabled)
     assert user.find(kind=ui.button, marker='restore-reference').elements.pop().enabled
@@ -2192,7 +2193,7 @@ async def test_settings_tab_restore_applies_to_connected_players_and_skips_the_r
 
     Page().load()
     await user.open('/')
-    user.find('Settings').click()
+    user.find(marker='toolbar-settings').click()
     user.find(marker='restore-reference').click()
     await _settled(lambda: bool(applied))
     assert applied == [('abc123', 100, False)]
@@ -2217,7 +2218,7 @@ async def test_settings_tab_restore_skips_the_players_in_use(
 
     Page().load()
     await user.open('/')
-    user.find('Settings').click()
+    user.find(marker='toolbar-settings').click()
     user.find(marker='restore-reference').click()
     await user.should_see('Restored balance for 1 player')
     assert applied == [('abc123', 100, False)]
@@ -2230,7 +2231,7 @@ async def test_settings_tab_indicator_lights_when_players_match_the_reference(
     balance_dal.save(ReferenceBalance(volumes={'abc123': 80, 'def456': 80}))
     Page().load()
     await user.open('/')
-    user.find('Settings').click()
+    user.find(marker='toolbar-settings').click()
     await user.should_see('Listening at reference')
 
 
@@ -2239,21 +2240,21 @@ async def test_settings_tab_indicator_dark_when_a_player_diverges(audera_home, m
     broker.get().cache.volumes['abc123'] = 55
     Page().load()
     await user.open('/')
-    user.find('Settings').click()
+    user.find(marker='toolbar-settings').click()
     await user.should_not_see('Listening at reference')
 
 
 async def test_settings_tab_indicator_dark_without_a_saved_reference(audera_home, mock_snapserver_two_players, user: User):
     Page().load()
     await user.open('/')
-    user.find('Settings').click()
+    user.find(marker='toolbar-settings').click()
     await user.should_not_see('Listening at reference')
 
 
 async def test_settings_tab_save_lights_the_indicator(audera_home, mock_snapserver_two_players, user: User):
     Page().load()
     await user.open('/')
-    user.find('Settings').click()
+    user.find(marker='toolbar-settings').click()
     await user.should_not_see('Listening at reference')
     user.find(marker='save-reference').click()
     await user.should_see('Listening at reference')
@@ -2272,6 +2273,7 @@ async def test_run_preamble_does_not_set_script_mode(audera_home, monkeypatch, u
     Page().load()
     Client.instances.clear()  # replicate production: no pre-existing clients
     components.theme.apply_defaults()
+    components.theme.apply_install()
     assert not core.script_mode, (
         'apply_defaults() triggered script_mode by creating a NiceGUI Element. '
         'Keep it to app-level calls (app.add_static_files) and CSS.'
@@ -2898,7 +2900,7 @@ def _passcode_status(user: User) -> list[str]:
 async def test_settings_tab_sets_the_household_passcode(audera_home, mock_snapserver_empty, user: User):
     Page().load()
     await user.open('/')
-    user.find('Settings').click()
+    user.find(marker='toolbar-settings').click()
     assert user.find(kind=ui.button, marker='set-passcode').elements.pop().text == 'Set'
     await _set_passcode(user, '2580')
     await _settled(household.has_passcode)
@@ -2910,7 +2912,7 @@ async def test_settings_tab_sets_the_household_passcode(audera_home, mock_snapse
 async def test_settings_tab_passcode_fields_open_the_number_keypad(audera_home, mock_snapserver_empty, user: User):
     Page().load()
     await user.open('/')
-    user.find('Settings').click()
+    user.find(marker='toolbar-settings').click()
     user.find(marker='set-passcode').click()
     field = user.find(marker='new-passcode').elements.pop()
     assert field.props['inputmode'] == 'numeric'
@@ -2927,7 +2929,7 @@ async def test_settings_tab_passcode_fields_open_the_number_keypad(audera_home, 
 async def test_settings_tab_rejects_a_bad_new_passcode(audera_home, mock_snapserver_empty, user: User, digits, confirm, error):
     Page().load()
     await user.open('/')
-    user.find('Settings').click()
+    user.find(marker='toolbar-settings').click()
     await _set_passcode(user, digits, confirm)
     await user.should_see(error)
     assert not household.has_passcode()
@@ -2937,7 +2939,7 @@ async def test_settings_tab_changes_the_passcode_only_after_the_current_one(aude
     Page().load()
     household.set_passcode('2580')
     await user.open('/')
-    user.find('Settings').click()
+    user.find(marker='toolbar-settings').click()
     await user.should_see('Passcode set')
 
     await _set_passcode(user, '1111', current='0000')
@@ -2958,8 +2960,8 @@ async def test_a_new_passcode_shows_on_every_connected_page(audera_home, mock_sn
     first, second = create_user(), create_user()
     await first.open('/')
     await second.open('/')
-    second.find('Settings').click()
-    first.find('Settings').click()
+    second.find(marker='toolbar-settings').click()
+    first.find(marker='toolbar-settings').click()
     await _set_passcode(first, '2580')
     await second.should_see('Passcode set')
 
@@ -2971,7 +2973,7 @@ async def test_a_feature_change_keeps_a_passcode_reset_from_the_cli(
     Page().load()
     household.set_passcode('2580')
     await user.open('/')
-    user.find('Settings').click()
+    user.find(marker='toolbar-settings').click()
     await user.should_see('Passcode set')
 
     cli = [sys.executable, '-c', 'from audera.cli.audera import main; main()', 'streamer', 'passcode', 'reset']
@@ -3024,16 +3026,35 @@ async def _unlock(user: User, digits: str = '2580') -> None:
     user.find(marker='passcode-unlock').click()
 
 
+async def _open_automations(user: User) -> None:
+    """Opens the Automations page, and enters the household passcode that the page asks for."""
+    await user.open('/automations')
+    await _unlock(user)
+    await user.should_see(marker='add-automation')
+
+
 @pytest.mark.parametrize(
-    ('state', 'message'),
+    ('state', 'message', 'kind'),
     [
-        pytest.param('no-passcode', 'Set a household passcode in Settings to add an automation.', id='no-passcode'),
-        pytest.param('plexamp-off', 'Turn on PlexAmp in Sources to use automations.', id='plexamp-off'),
-        pytest.param('no-token', 'Connect Plex, so that Audera can show your playlists.', id='no-plex-token'),
-        pytest.param('empty', 'An automation plays a PlexAmp playlist', id='no-automations'),
+        pytest.param(
+            'no-passcode',
+            f'Set a household passcode in {_shared.tab_name("Settings")} to use automations.',
+            'warning',
+            id='no-passcode',
+        ),
+        pytest.param(
+            'plexamp-off', f'Turn on PlexAmp in {_shared.tab_name("Sources")} to use automations.', 'warning', id='plexamp-off'
+        ),
+        pytest.param('no-token', 'Connect Plex, so that Audera can show your playlists.', 'warning', id='no-plex-token'),
+        pytest.param(
+            'empty',
+            'An automation plays a PlexAmp playlist on a group of players. Automations start manually or at a scheduled time.',
+            'info',
+            id='no-automations',
+        ),
     ],
 )
-async def test_automations_page_shows_an_info_callout_for_each_blocked_state(automations_ready, user: User, state, message):
+async def test_automations_page_shows_a_notice_for_each_blocked_state(automations_ready, user: User, state, message, kind):
     if state == 'no-passcode':
         household.reset_passcode()
     elif state == 'plexamp-off':
@@ -3042,11 +3063,16 @@ async def test_automations_page_shows_an_info_callout_for_each_blocked_state(aut
         os.remove(os.path.join(plex_dal.PATH, plex_dal.FILE_NAME))
     Page().load()
     await user.open('/automations')
-    await user.should_see(message)
     if state == 'empty':
+        await _unlock(user)
+        await user.should_see(message)
         await user.should_see(marker='add-automation')
-    else:
-        await user.should_not_see(marker='add-automation')
+        assert _elements(user, marker=f'notice-{kind}')
+        return
+    await user.should_see(message)
+    assert _elements(user, marker=f'notice-{kind}')
+    await user.should_not_see(marker='add-automation')
+    assert _elements(user, marker='passcode') == []  # a blocked state protects nothing
 
 
 @pytest.mark.parametrize(
@@ -3071,7 +3097,9 @@ async def test_automations_page_callout_button_opens_the_fix(automations_ready, 
         await user.should_see(marker='new-passcode')
 
 
-async def test_automations_page_connect_plex_keeps_the_token(automations_ready, monkeypatch, user: User):
+async def test_automations_page_connect_plex_keeps_the_token_and_asks_for_the_passcode(
+    automations_ready, monkeypatch, user: User
+):
     os.remove(os.path.join(plex_dal.PATH, plex_dal.FILE_NAME))
     monkeypatch.setattr(clients_plex, 'create_pin', lambda: (123, 'CODE'))
     token: list[str | None] = [None]
@@ -3083,15 +3111,16 @@ async def test_automations_page_connect_plex_keeps_the_token(automations_ready, 
     await user.should_see(marker='connect-plex-link')
     assert _elements(user, marker='connect-plex-link')[0].props['href'] == clients_plex.auth_url('CODE')
     token[0] = 'new-token'
-    await user.should_see(marker='add-automation', retries=50)
+    await user.should_see(marker='passcode', retries=50)
     assert plex_dal.get_token() == 'new-token'
+    await _unlock(user)
+    await user.should_see(marker='add-automation')
 
 
 async def test_automations_page_adds_an_automation_behind_the_passcode(automations_ready, user: User):
     Page().load()
-    await user.open('/automations')
+    await _open_automations(user)
     user.find(marker='add-automation').click()
-    await _unlock(user)
     await user.should_see(marker='automation-name')
     user.find(marker='automation-name').type('Wake up')
     user.find(marker='automation-player-abc123').click()
@@ -3129,9 +3158,8 @@ async def test_automations_page_shows_loading_playlists_during_the_plex_lookup(a
 
     monkeypatch.setattr(PlexClient, 'server', _slow_server)
     Page().load()
-    await user.open('/automations')
+    await _open_automations(user)
     user.find(marker='add-automation').click()
-    await _unlock(user)
     await user.should_see(marker='automation-name')
     user.find(marker='automation-playlist').click()
     await user.should_see('Loading playlists…')
@@ -3144,21 +3172,52 @@ async def test_automations_page_shows_loading_playlists_during_the_plex_lookup(a
     assert calls == [1]
 
 
-async def test_automations_page_a_wrong_passcode_keeps_the_editor_closed(automations_ready, user: User):
+async def test_automations_page_shows_the_automations_only_after_the_passcode(automations_ready, user: User):
+    """A wrong passcode shows an error, Cancel shows the locked notice, and Unlock asks again."""
+    automations_dal.save(_wake_up())
     Page().load()
     await user.open('/automations')
-    user.find(marker='add-automation').click()
     await _unlock(user, '0000')
     await user.should_see('The passcode is not correct.')
-    assert _elements(user, marker='automation-name') == []
+    assert _elements(user, marker='automation-wake') == []
+    user.find('Cancel').click()
+    await user.should_see('Enter the household passcode to see the automations.')
+    assert _elements(user, marker='notice-warning')
+    assert _elements(user, marker='automation-wake') == []
+    assert _elements(user, marker='add-automation') == []
+
+    user.find(marker='automations-unlock').click()
+    await _unlock(user)
+    await user.should_see(marker='automation-wake')
+    await user.should_not_see('Enter the household passcode to see the automations.')
+
+
+async def test_automations_page_asks_nothing_again_until_a_new_visit(automations_ready, user: User):
+    """After the passcode, a refresh from another browser, the switch, Edit and + Add automation ask for no passcode."""
+    automations_dal.save(_wake_up())
+    Page().load()
+    await _open_automations(user)
+    with user:
+        _page(user)._build_automations_page.refresh()
+    user.find(marker='automation-toggle-wake').click()
+    await _settled(lambda: automations_dal.get_all()[0].enabled is False)
+    user.find(marker='automation-edit-wake').click()
+    await user.should_see(marker='automation-name')
+    user.find('Cancel').click()
+    user.find(marker='add-automation').click()
+    await user.should_see(marker='automation-name')
+    assert _elements(user, marker='passcode') == []
+
+    await user.open('/automations')
+    await user.should_see(marker='passcode')
+    assert _elements(user, marker='automation-wake') == []
 
 
 async def test_automations_page_changes_an_automation(automations_ready, user: User):
     automations_dal.save(_wake_up())
     Page().load()
-    await user.open('/automations')
+    await _open_automations(user)
     user.find(marker='automation-edit-wake').click()
-    await _unlock(user)
     await user.should_see(marker='automation-name')
     user.find(marker='automation-name').clear().type('Morning')
     user.find(kind=ui.toggle, marker='automation-starter').elements.pop().set_value('manual')
@@ -3170,12 +3229,68 @@ async def test_automations_page_changes_an_automation(automations_ready, user: U
     await user.should_see('Manual · 45 min')
 
 
+@pytest.fixture
+def ghost_player(automations_ready, mock_stream_status, monkeypatch):
+    """Snapserver also lists a disconnected client, as it keeps a stale client in its server.json."""
+    clients = [*_two_clients('g1', 'g2'), Player(id='ghost', host='', port=0, connected=False, name='audera-8b8eb5')]
+    groups = [
+        Group(id='g1', name='', client_ids=['abc123'], stream_id='Spotify'),
+        Group(id='g2', name='', client_ids=['def456', 'ghost'], stream_id='AirPlay'),
+    ]
+    _mock_groups(monkeypatch, clients, groups, stream_status=mock_stream_status)
+
+
+async def test_automations_page_editor_lists_only_connected_players(ghost_player, user: User):
+    Page().load()
+    await _open_automations(user)
+    user.find(marker='add-automation').click()
+    await user.should_see(marker='automation-player-abc123')
+    assert _elements(user, marker='automation-player-def456')
+    assert _elements(user, marker='automation-player-ghost') == []
+
+
+async def test_automations_page_editor_keeps_a_disconnected_player_of_the_automation(ghost_player, user: User):
+    automations_dal.save(_wake_up(player_ids=['abc123', 'ghost']))
+    Page().load()
+    await _open_automations(user)
+    user.find(marker='automation-edit-wake').click()
+    await user.should_see(marker='automation-player-ghost')
+    assert _only(user, ui.checkbox, 'automation-player-ghost').value is True
+    user.find(marker='automation-name').clear().type('Morning')
+    user.find(marker='automation-save').click()
+    await _settled(lambda: automations_dal.get_all()[0].name == 'Morning')
+    assert automations_dal.get_all()[0].player_ids == ['abc123', 'ghost']
+
+
+async def test_automations_page_editor_lets_the_user_choose_a_color_that_another_automation_uses(automations_ready, user: User):
+    automations_dal.save(_wake_up())
+    Page().load()
+    await _open_automations(user)
+    user.find(marker='add-automation').click()
+    await user.should_see(marker='automation-color-orange')
+    orange = _only(user, ui.element, 'automation-color-orange')
+    assert (orange.props['title'], 'audera-used' in orange.classes) == ('Used by Wake up', False)
+    user.find(marker='automation-color-orange').click()
+    assert orange.props['aria-pressed'] == 'true'
+
+
+async def test_automations_page_saves_shuffle(automations_ready, user: User):
+    automations_dal.save(_wake_up())
+    Page().load()
+    await _open_automations(user)
+    user.find(marker='automation-edit-wake').click()
+    await user.should_see(marker='automation-shuffle')
+    user.find(marker='automation-shuffle').click()
+    user.find(marker='automation-save').click()
+    await _settled(lambda: automations_dal.get_all()[0].shuffle)
+    await user.should_see('Living Room · Morning Coffee · Shuffle')
+
+
 async def test_automations_page_deletes_an_automation(automations_ready, user: User):
     automations_dal.save(_wake_up())
     Page().load()
-    await user.open('/automations')
+    await _open_automations(user)
     user.find(marker='automation-edit-wake').click()
-    await _unlock(user)
     await user.should_see(marker='automation-delete')
     user.find(marker='automation-delete').click()
     await _settled(lambda: automations_dal.get_all() == [])
@@ -3183,21 +3298,12 @@ async def test_automations_page_deletes_an_automation(automations_ready, user: U
     await user.should_not_see(marker='automation-wake')
 
 
-@pytest.mark.parametrize(('enabled', 'digits'), [(True, '2580'), (False, '2580'), (True, None)])
-async def test_automations_page_switch_turns_an_automation_on_and_off(automations_ready, user: User, enabled, digits):
-    """The switch asks for the passcode; Cancel keeps the automation as it was."""
+@pytest.mark.parametrize('enabled', [True, False])
+async def test_automations_page_switch_turns_an_automation_on_and_off(automations_ready, user: User, enabled):
     automations_dal.save(_wake_up(enabled=enabled))
     Page().load()
-    await user.open('/automations')
+    await _open_automations(user)
     user.find(marker='automation-toggle-wake').click()
-    if digits is None:
-        await user.should_see(marker='passcode')
-        user.find('Cancel').click()
-        await _settled(lambda: _elements(user, marker='passcode') == [])
-        assert automations_dal.get_all()[0].enabled is enabled
-        assert user.find(kind=ui.switch, marker='automation-toggle-wake').elements.pop().value is enabled
-        return
-    await _unlock(user, digits)
     await _settled(lambda: automations_dal.get_all()[0].enabled is not enabled)
     assert automations_dal.get_all()[0].enabled is not enabled
 
@@ -3205,9 +3311,8 @@ async def test_automations_page_switch_turns_an_automation_on_and_off(automation
 async def test_automations_page_save_shows_the_overlap_notice(automations_ready, user: User):
     automations_dal.save(_wake_up(id='weekend', name='Weekend', days=['fri'], start=datetime.time(7, 0)))
     Page().load()
-    await user.open('/automations')
+    await _open_automations(user)
     user.find(marker='add-automation').click()
-    await _unlock(user)
     await user.should_see(marker='automation-name')
     user.find(marker='automation-name').type('Wake up')
     user.find(marker='automation-player-abc123').click()
@@ -3224,9 +3329,8 @@ async def test_automations_page_save_shows_the_overlap_notice(automations_ready,
 async def test_automations_page_save_shows_an_error_for_fades_longer_than_play_for(automations_ready, user: User):
     automations_dal.save(_wake_up(play_min=15))
     Page().load()
-    await user.open('/automations')
+    await _open_automations(user)
     user.find(marker='automation-edit-wake').click()
-    await _unlock(user)
     await user.should_see(marker='automation-fade-in')
     user.find(kind=ui.toggle, marker='automation-fade-in').elements.pop().set_value(10)
     user.find(kind=ui.toggle, marker='automation-fade-out').elements.pop().set_value(10)
@@ -3236,29 +3340,14 @@ async def test_automations_page_save_shows_an_error_for_fades_longer_than_play_f
     assert _elements(user, kind=ui.toggle, marker='automation-fade-in')[0].value == 10
 
 
-async def test_settings_tab_automations_row_shows_the_next_schedule_and_opens_the_page(automations_ready, user: User):
-    Page().load()
-    await user.open('/')
-    user.find('Settings').click()
-    await user.should_see('No automation is on')
-    automations_dal.save(_wake_up(days=['sat'], start=datetime.time(8, 30), name='Weekend'))
-    page = _page(user)
-    with user:
-        page._build_settings_tab.refresh()
-    await user.should_see('plays next, Sat at 8:30 AM')
-    user.find(marker='open-automations').click()
-    await user.should_see(marker='add-automation')
-
-
 async def test_a_saved_automation_shows_on_every_connected_page(automations_ready, monkeypatch, create_user):
     """ADR 005 §10: an automation that one browser saves shows on the other browser's page."""
     monkeypatch.setattr(streamer, '_loop', asyncio.get_running_loop())
     monkeypatch.setattr(automations_dal, '_observers', [streamer._on_automations_changed])
     Page().load()
     first, second = create_user(), create_user()
-    await first.open('/automations')
-    await second.open('/automations')
-    await first.should_see(marker='add-automation')
+    await _open_automations(first)
+    await _open_automations(second)
     await commands.get().submit(automations_dal.save, _wake_up())
     await second.should_see('Living Room · Morning Coffee')
 
@@ -3271,8 +3360,9 @@ async def test_an_open_automations_page_shows_plex_connected_from_another_browse
     Page().load()
     await user.open('/automations')
     await user.should_see(marker='connect-plex')
+    await _settled(lambda: _page(user)._dialog_open is False)  # the page has checked its blocked state
     await commands.get().submit(plex_dal.save_token, 'account-token')
-    await user.should_see(marker='add-automation')
+    await user.should_see(marker='automations-unlock')
 
 
 @pytest.mark.parametrize('action', ['automation-save', 'automation-delete'])
@@ -3282,9 +3372,8 @@ async def test_a_page_shows_changes_from_another_browser_after_its_own_save(auto
     monkeypatch.setattr(automations_dal, '_observers', [streamer._on_automations_changed])
     automations_dal.save(_wake_up())
     Page().load()
-    await user.open('/automations')
+    await _open_automations(user)
     user.find(marker='automation-edit-wake').click()
-    await _unlock(user)
     await user.should_see(marker=action)
     user.find(marker=action).click()
     await _settled(lambda: _elements(user, marker='automation-name') == [])
@@ -3307,7 +3396,7 @@ async def test_sources_tab_cancel_in_disable_plexamp_keeps_every_automation_on(
     automations_dal.save(_wake_up())
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-PlexAmp').click()
     await _unlock(user)
     await user.should_see('Disable PlexAmp')
@@ -3331,7 +3420,7 @@ async def test_sources_tab_turning_off_plexamp_asks_for_the_passcode_and_turns_o
     automations_dal.save(_wake_up(id='sleep', name='Sleep', starter='manual', days=[], start=None))
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-PlexAmp').click()
     await user.should_see('Audera turns off all automations when PlexAmp turns off. Enter the household passcode.')
     if digits is None:
@@ -3354,10 +3443,9 @@ def _corrupt_automations() -> None:
 async def test_automations_page_editor_shows_a_notice_when_audera_cannot_read_the_automations(automations_ready, user: User):
     """#112: the editor shows a notice and does not open, and the page does not hold its refreshes."""
     Page().load()
-    await user.open('/automations')
-    user.find(marker='add-automation').click()
+    await _open_automations(user)
     _corrupt_automations()
-    await _unlock(user)
+    user.find(marker='add-automation').click()
     await user.should_see('Audera could not read the automations')
     assert _elements(user, marker='automation-name') == []
     assert _page(user)._dialog_open is False
@@ -3370,7 +3458,7 @@ async def test_sources_tab_turns_off_plexamp_when_audera_cannot_read_the_automat
     _corrupt_automations()
     Page().load()
     await user.open('/')
-    user.find('Sources').click()
+    user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-PlexAmp').click()
     await user.should_see('Audera could not read the automations')
     await _unlock(user)
@@ -3395,7 +3483,7 @@ async def test_automations_page_start_plays_a_manual_automation(automations_read
 
     monkeypatch.setattr(run, 'start', _start)
     Page().load()
-    await user.open('/automations')
+    await _open_automations(user)
     user.find(marker='automation-start-wake').click()
     await user.should_see('Plays until 7:30 AM')
     await user.should_not_see(marker='automation-start-wake')
@@ -3406,7 +3494,7 @@ async def test_automations_page_start_shows_the_notice_when_another_automation_p
     automations_dal.save(_playing())
     automations_dal.save(_wake_up(id='wind', name='Wind down', starter='manual', days=[], start=None))
     Page().load()
-    await user.open('/automations')
+    await _open_automations(user)
     await user.should_see('Plays until 7:30 AM')
     user.find(marker='automation-start-wind').click()
     await user.should_see('Wake up plays until 7:30 AM. Start Wind down after Wake up ends.')
@@ -3417,9 +3505,8 @@ async def test_automations_page_edit_keeps_the_run(automations_ready, user: User
     """A change to an automation that plays keeps it playing, so that its end puts the players back."""
     automations_dal.save(_playing())
     Page().load()
-    await user.open('/automations')
+    await _open_automations(user)
     user.find(marker='automation-edit-wake').click()
-    await _unlock(user)
     await user.should_see(marker='automation-name')
     user.find(marker='automation-name').clear().type('Morning')
     user.find(marker='automation-save').click()
@@ -3430,28 +3517,12 @@ async def test_automations_page_edit_keeps_the_run(automations_ready, user: User
 async def test_automations_page_delete_shows_a_notice_while_the_automation_plays(automations_ready, user: User):
     automations_dal.save(_playing())
     Page().load()
-    await user.open('/automations')
+    await _open_automations(user)
     user.find(marker='automation-edit-wake').click()
-    await _unlock(user)
     await user.should_see(marker='automation-delete')
     user.find(marker='automation-delete').click()
     await user.should_see('Wake up is playing. Turn off Wake up, then delete it.')
     assert len(automations_dal.get_all()) == 1
-
-
-async def test_settings_tab_automations_row_shows_the_automation_that_plays(automations_ready, monkeypatch, user: User):
-    """#113: the start and the end of a run refresh the row on every page, through the automations observer."""
-    monkeypatch.setattr(streamer, '_loop', asyncio.get_running_loop())
-    monkeypatch.setattr(automations_dal, '_observers', [streamer._on_automations_changed])
-    automations_dal.save(_wake_up(days=['sat'], start=datetime.time(8, 30), name='Weekend'))
-    Page().load()
-    await user.open('/')
-    user.find('Settings').click()
-    await user.should_see('Weekend plays next')
-    await commands.get().submit(automations_dal.save, _playing())
-    await user.should_see('Wake up is playing')
-    await commands.get().submit(automations_dal.save, _wake_up())
-    await user.should_see('Wake up plays next')
 
 
 @pytest.fixture
@@ -3488,6 +3559,31 @@ async def test_players_tab_by_stream_shows_the_automation_chip_and_disables_the_
     assert not _only(user, ui.slider, 'player-volume-abc123').enabled
 
 
+@pytest.mark.parametrize('selection', ['mute', features.FF_DISABLED_VS_MUTE])
+async def test_players_tab_disables_a_player_that_was_muted_on_plexamp_before_the_start(
+    automations_ready, mock_stream_status, monkeypatch, user: User, selection
+):
+    """Kitchen was muted on PlexAmp before Wake up started on Living Room. Kitchen is in use too."""
+    clients = _two_clients('g1', 'g2')
+    clients[1].muted = True
+    groups = [
+        Group(id='g1', name='', client_ids=['abc123'], stream_id='PlexAmp'),
+        Group(id='g2', name='', client_ids=['def456'], stream_id='PlexAmp'),
+    ]
+    _mock_groups(monkeypatch, clients, groups, stream_status=mock_stream_status)
+    _live(mock_stream_status, 'PlexAmp')
+    started = datetime.datetime.combine(datetime.date.today(), datetime.time(6, 45))
+    automations_dal.save(
+        _wake_up(run=Run(started_at=started, state='playing', previous_streams={'abc123': 'Spotify'}, silent_ids=['def456']))
+    )
+    settings_dal.set_feature(features.PLAYER_SELECTION_KEY, selection)
+    Page().load()
+    await user.open('/')
+    await user.should_see(marker='player-automation-def456')
+    for control in ('player-dsp', 'player-settings', 'player-stream'):
+        assert not _enabled(user, f'{control}-def456')
+
+
 async def test_players_tab_by_player_keeps_the_stream_chip_disabled_beside_the_automation_chip(living_room_in_use, user: User):
     settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
     Page().load()
@@ -3496,6 +3592,15 @@ async def test_players_tab_by_player_keeps_the_stream_chip_disabled_beside_the_a
     assert not _enabled(user, 'player-stream-abc123')
     assert _enabled(user, 'player-automation-abc123')
     assert _elements(user, marker='player-automation-def456') == []
+
+
+async def test_players_tab_stream_and_automation_chips_are_round(living_room_in_use, user: User):
+    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
+    Page().load()
+    await user.open('/')
+    await user.should_see(marker='player-automation-abc123')
+    for marker in ('player-stream-def456', 'player-automation-abc123'):
+        assert 'audera-chip' in _only(user, ui.button, marker).classes
 
 
 async def test_players_tab_move_menu_greys_plexamp_in_use(living_room_in_use, user: User):
@@ -3508,18 +3613,202 @@ async def test_players_tab_move_menu_greys_plexamp_in_use(living_room_in_use, us
     assert not _only(user, ui.menu_item, 'player-move-def456-PlexAmp').enabled
 
 
+def _record_snapserver_writes(monkeypatch) -> list[str]:
+    """Records each Snapserver write, and makes none."""
+    writes: list[str] = []
+    for name in ('set_group_stream', 'set_group_clients', 'set_client_volume'):
+        monkeypatch.setattr(SnapserverClient, name, lambda self, *args, name=name, **kwargs: writes.append(name))
+    return writes
+
+
+async def _unlock_with_the_chip(user: User, marker: str = 'player-automation-abc123') -> None:
+    user.find(marker=marker).click()
+    await user.should_see('Wake up plays until 7:30 AM. Enter the household passcode to change the players in use.')
+    await _unlock(user)
+    await user.should_not_see(marker='passcode')
+
+
 @pytest.mark.parametrize('digits', ['0000', '2580'])
-async def test_players_tab_automation_chip_lets_a_player_leave_after_the_passcode(living_room_in_use, user: User, digits):
+async def test_players_tab_automation_chip_unlocks_the_players_in_use_and_changes_no_player(
+    living_room_in_use, monkeypatch, user: User, digits
+):
+    writes = _record_snapserver_writes(monkeypatch)
     settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
     Page().load()
     await user.open('/')
     user.find(marker='player-automation-abc123').click()
-    await user.should_see('Wake up plays on Living Room until 7:30 AM. Enter the household passcode to change Living Room.')
+    await user.should_see('Wake up plays until 7:30 AM. Enter the household passcode to change the players in use.')
     await _unlock(user, digits)
     if digits == '0000':
         await user.should_see('The passcode is not correct.')
-        assert _released() == []
+        assert not _enabled(user, 'player-settings-abc123')
         return
+    await user.should_not_see(marker='passcode')
+    for control in ('player-dsp', 'player-settings', 'player-stream'):
+        assert _enabled(user, f'{control}-abc123')
+    assert _only(user, ui.slider, 'player-volume-abc123').enabled
+    assert _elements(user, marker='player-automation-abc123')
+    assert (writes, _released()) == ([], [])
+
+    user.find(marker='player-settings-abc123').click()  # nothing asks again
+    await user.should_see('Snapcast Volume')
+    assert _elements(user, marker='passcode') == []
+
+
+async def test_sources_tab_turns_off_plexamp_with_no_passcode_after_the_chip_unlock(
+    living_room_in_use, stub_systemctl, snapserver_conf, user: User
+):
+    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
+    Page().load()
+    await user.open('/')
+    await _unlock_with_the_chip(user)
+    user.find(marker='toolbar-sources').click()
+    user.find(marker='source-toggle-PlexAmp').click()
+    await user.should_see('Disable PlexAmp')
+    assert _elements(user, marker='passcode') == []
+
+
+@pytest.fixture
+def two_players_in_use(automations_ready, mock_stream_status, monkeypatch) -> list[Group]:
+    """Living Room and Kitchen play Wake up in one group on PlexAmp.
+
+    Snapserver gives a player that leaves a group a group of its own.
+    """
+    players = _two_clients('g1', 'g1')
+    groups = [Group(id='g1', name='', client_ids=['abc123', 'def456'], stream_id='PlexAmp')]
+    _mock_groups(monkeypatch, players, groups, stream_status=mock_stream_status)
+    _live(mock_stream_status, 'AirPlay', 'PlexAmp')
+
+    def _set_group_clients(self, group_id: str, client_ids: list[str]) -> dict:
+        group = next(g for g in groups if g.id == group_id)
+        for player in players:
+            if player.id in group.client_ids and player.id not in client_ids:
+                group.client_ids.remove(player.id)
+                groups.append(Group(id=f'own-{player.id}', name='', client_ids=[player.id], stream_id=group.stream_id))
+                player.group_id = f'own-{player.id}'
+        return {}
+
+    monkeypatch.setattr(SnapserverClient, 'set_group_clients', _set_group_clients)
+    started = datetime.datetime.combine(datetime.date.today(), datetime.time(6, 45))
+    previous = {'abc123': 'Spotify', 'def456': 'Spotify'}
+    automations_dal.save(_wake_up(player_ids=['abc123', 'def456'], run=Run(started_at=started, previous_streams=previous)))
+    return groups
+
+
+async def test_players_tab_a_move_takes_only_that_player_out_of_the_run(two_players_in_use, user: User):
+    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
+    Page().load()
+    await user.open('/')
+    await _unlock_with_the_chip(user)
+    user.find(marker='player-stream-abc123').click()
+    user.find(marker='player-move-abc123-AirPlay').click()
     await _settled(lambda: _released() == ['abc123'])
-    await user.should_not_see(marker='player-automation-abc123')
-    assert _enabled(user, 'player-stream-abc123')
+    streams = {c: g.stream_id for g in two_players_in_use for c in g.client_ids}
+    assert streams == {'abc123': 'AirPlay', 'def456': 'PlexAmp'}
+
+
+async def test_players_tab_the_switch_takes_an_unlocked_player_out_of_the_run(two_players_in_use, monkeypatch, user: User):
+    mutes: dict[str, bool] = {}
+    monkeypatch.setattr(
+        SnapserverClient, 'set_client_volume', lambda self, client_id, percent, muted=False: mutes.update({client_id: muted})
+    )
+    settings_dal.set_feature(features.PLAYER_SELECTION_KEY, features.FF_DISABLED_VS_MUTE)
+    Page().load()
+    await user.open('/')
+    await _unlock_with_the_chip(user)
+    user.find(marker='player-toggle-abc123').click()
+    await _settled(lambda: _released() == ['abc123'])
+    assert mutes == {'abc123': True}
+    streams = {c: g.stream_id for g in two_players_in_use for c in g.client_ids}
+    assert streams == {'abc123': 'PlexAmp', 'def456': 'PlexAmp'}
+
+
+def _panel(user: User) -> str:
+    return _elements(user, kind=ui.tab_panels)[0].value
+
+
+def _active_items(user: User) -> list[str]:
+    return [
+        m
+        for m in ('players', 'sources', 'automations', 'settings')
+        if 'audera-active' in _only(user, ui.button, f'toolbar-{m}').classes
+    ]
+
+
+async def test_toolbar_opens_each_destination_and_shows_the_active_item(automations_ready, user: User):
+    Page().load()
+    await user.open('/')
+    assert _active_items(user) == ['players']
+    for item, panel in (('sources', 'Sources'), ('settings', 'Settings'), ('players', 'Players')):
+        user.find(marker=f'toolbar-{item}').click()
+        assert (_panel(user), _active_items(user)) == (panel, [item])
+    button = _only(user, ui.button, 'toolbar-automations')
+    assert (button.props['icon'], button.props['aria-label']) == ('sym_o_automation', 'Automations')
+
+    user.find(marker='toolbar-automations').click()
+    await user.should_see(marker='passcode')
+    assert _active_items(user) == ['automations']
+    user.find(marker='toolbar-settings').click()
+    await _settled(lambda: bool(_elements(user, kind=ui.tab_panels)))
+    assert (_panel(user), _active_items(user)) == ('Settings', ['settings'])
+
+
+async def test_settings_tab_has_no_automations_row_and_names_the_automations_item(automations_ready, user: User):
+    Page().load()
+    await user.open('/?tab=Settings')
+    await user.should_see(f'Enter the household passcode to open {_shared.tab_name("Automations")}')
+    assert _elements(user, marker='open-automations') == []
+    assert _elements(user, marker='automations-status') == []
+
+
+async def test_toolbar_keeps_the_players_unlock(living_room_in_use, user: User):
+    """On /, the toolbar changes the panel in place, so the page stays unlocked."""
+    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
+    Page().load()
+    await user.open('/')
+    await _unlock_with_the_chip(user)
+    user.find(marker='toolbar-settings').click()
+    user.find(marker='toolbar-players').click()
+    assert _enabled(user, 'player-settings-abc123')
+
+
+async def test_automations_page_has_no_breadcrumb(automations_ready, user: User):
+    Page().load()
+    await _open_automations(user)
+    assert _elements(user, marker='automations-back') == []
+    assert _active_items(user) == ['automations']
+
+
+@pytest.mark.parametrize('route', ['/', '/automations', '/player/abc123/dsp'])
+async def test_each_page_carries_the_install_tags_and_the_loading_screen(automations_ready, mock_camilladsp, user: User, route):
+    """The loading screen covers the page until the page connects. Then the connect handler removes it.
+
+    The connect handler marks the browser tab, and the head hides the screen on a tab that is marked, so the screen
+    shows only on the first load in each tab.
+    """
+    Page().load()
+    client = await user.open(route)
+    for tag in ('rel="manifest" href="/manifest.webmanifest"', 'rel="apple-touch-icon" href="/brand/icon-180.png"'):
+        assert tag in client.head_html
+    assert f'name="theme-color" content="{components.theme.INK}"' in client.head_html
+    assert 'id="audera-loading"' in client.body_html
+    assert "sessionStorage.getItem('audera-loaded')" in client.head_html
+    assert components.theme.hide_loading in client.connect_handlers
+
+    scripts: list[str] = []
+    components.theme.hide_loading(cast(Client, SimpleNamespace(run_javascript=scripts.append)))
+    assert "getElementById('audera-loading')" in scripts[0] and 'remove()' in scripts[0]
+    assert "sessionStorage.setItem('audera-loaded'" in scripts[0]
+
+
+async def test_the_manifest_and_the_icons_let_a_phone_install_the_web_app(audera_home):
+    components.theme.apply_defaults()
+    components.theme.apply_install()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=core.app), base_url='http://audera.local') as http:
+        manifest = (await http.get('/manifest.webmanifest')).json()
+        assert (manifest['name'], manifest['display'], manifest['start_url']) == ('Audera', 'standalone', '/')
+        assert manifest['theme_color'] == manifest['background_color'] == components.theme.INK
+        assert [icon['sizes'] for icon in manifest['icons']] == ['192x192', '512x512']
+        for src in [icon['src'] for icon in manifest['icons']] + ['/brand/icon-180.png']:
+            response = await http.get(src)
+            assert (response.status_code, response.headers['content-type']) == (200, 'image/png')

@@ -1,7 +1,18 @@
-"""The household passcode: the digits that Audera asks for before a change to an automation.
+"""The household passcode: the digits that Audera asks for before a change to an automation or a player in use.
 
-The passcode is a lock against changes by accident, not security (ADR 007). Audera stores a salted
-scrypt hash in `Settings.passcode_hash`, never the digits.
+The passcode is a lock against changes by accident, not security. Audera has no accounts, so the
+passcode takes the place of roles. Anyone on the network can still move a player through
+Snapserver's JSON-RPC port, or edit `~/.audera` over SSH. A four-digit passcode has 10,000 values,
+and the web app does not limit the number of tries; this is acceptable for a lock against accidents.
+
+Audera asks for the passcode once on a page: to open the Automations page, or to change a player
+in use on the Players tab (which also lets the Sources tab turn off PlexAmp). Nothing else on that
+page asks again until the page reloads, and the unlock changes no player.
+
+Audera stores a salted scrypt hash in `Settings.passcode_hash` (`salt:digest` in hex), never the
+digits, and compares hashes with `hmac.compare_digest`. `check_passcode` is the one passcode rule.
+The device owner removes a forgotten passcode with `audera streamer passcode reset`; the web app has
+no "forgot passcode" path, because a reset in the web app would open the lock to anyone.
 """
 
 import hashlib

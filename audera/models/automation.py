@@ -36,10 +36,12 @@ class Run(BaseModel):
         The stream of each player in the run at the start, by player id.
     muted_ids: `list[str]`
         The other players on PlexAmp that Audera muted at the start.
+    silent_ids: `list[str]`
+        The other players on PlexAmp that were already muted at the start. Audera keeps them muted and never unmutes them.
     unmuted_ids: `list[str]`
         The chosen players that were muted at the start. Audera unmutes them, and mutes them again at the end.
     released_ids: `list[str]`
-        The players that left the run after the household passcode.
+        The players that the user changed while the run played. Audera leaves them where the user put them.
     previous_volume: `int | None`
         PlexAmp's volume before the start, or `None` when PlexAmp did not say.
     """
@@ -48,6 +50,7 @@ class Run(BaseModel):
     state: RunState = 'starting'
     previous_streams: dict[str, str] = Field(default_factory=dict)
     muted_ids: list[str] = Field(default_factory=list)
+    silent_ids: list[str] = Field(default_factory=list)
     unmuted_ids: list[str] = Field(default_factory=list)
     released_ids: list[str] = Field(default_factory=list)
     previous_volume: int | None = None
@@ -83,6 +86,8 @@ class Automation(BaseModel):
         The players that play the automation.
     playlist: `audera.models.plex.Playlist`
         The Plex playlist.
+    shuffle: `bool`
+        Whether PlexAmp plays the playlist in random order.
     color: `Color`
         The automation's color on its card.
     run: `Run | None`
@@ -101,5 +106,6 @@ class Automation(BaseModel):
     volume: int = Field(ge=0, le=100)
     player_ids: list[str] = Field(min_length=1)
     playlist: Playlist
+    shuffle: bool = False
     color: Color
     run: Run | None = None

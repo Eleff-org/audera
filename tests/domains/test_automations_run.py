@@ -100,10 +100,14 @@ class _PlexAmp:
 
 
 class _Plex:
+    def __init__(self):
+        self.shuffles: list[bool] = []
+
     def server(self) -> PlexServer:
         return PlexServer(name='S', uri='https://plex.example:32400', access_token='t', machine_id='m')
 
-    def create_play_queue(self, server: PlexServer, playlist: Playlist) -> PlayQueue:
+    def create_play_queue(self, server: PlexServer, playlist: Playlist, shuffle: bool) -> PlayQueue:
+        self.shuffles.append(shuffle)
         return PlayQueue(id=7, first_key=f'/library/metadata/{playlist.key}')
 
 
@@ -159,6 +163,14 @@ def test_a_schedule_starts_at_its_time(house):
     assert plexamp.volumes == [0, 0]
 
 
+@pytest.mark.parametrize('shuffle', [False, True])
+def test_the_start_plays_the_playlist_in_random_order_when_the_automation_shuffles(house, shuffle):
+    snap, plexamp, plex = house
+    automations_dal.save(_wake().model_copy(update={'shuffle': shuffle}))
+    run.tick(_at(0), snap, plexamp, plex)
+    assert plex.shuffles == [shuffle]
+
+
 def test_the_volume_follows_the_fades(house):
     snap, plexamp, plex = house
     run.tick(_at(0), snap, plexamp, plex)
@@ -187,6 +199,17 @@ def test_a_muted_chosen_player_plays_and_is_muted_again_at_the_end(house):
 
     run.tick(_at(30), snap, plexamp, plex)
     assert snap.muted['kitchen'] is True
+
+
+def test_a_player_muted_on_plexamp_before_the_start_is_kept_muted_after_the_end(house):
+    snap, plexamp, plex = house
+    snap.muted['office'] = True
+    run.tick(_at(0), snap, plexamp, plex)
+    wake = _wake()
+    assert wake.run is not None and (wake.run.muted_ids, wake.run.silent_ids) == ([], ['office'])
+
+    run.tick(_at(30), snap, plexamp, plex)
+    assert snap.muted['office'] is True
 
 
 def test_a_player_stays_on_plexamp_when_its_stream_no_longer_runs(house):
@@ -332,18 +355,28 @@ def test_a_failed_manual_start_puts_everything_back(house):
 
 @pytest.mark.parametrize('player_id', ['kitchen', 'office'])
 def test_a_released_player_leaves_the_run_and_stays_where_it_is(house, player_id):
+    """A run player leaves the run's group, and a muted player stays muted, until the user changes it."""
     snap, plexamp, plex = house
     run.tick(_at(0), snap, plexamp, plex)
-    run.release('wake', player_id, snap)
+    run.release(player_id, snap)
 
     wake = _wake()
     assert wake.run is not None and player_id in wake.run.released_ids
-    assert snap.muted.get(player_id) is not True
+    assert snap.muted.get(player_id, False) is (player_id == 'office')
     if player_id == 'kitchen':
         assert snap._group_of('kitchen') is not snap._group_of('bedroom')
     run.tick(_at(30), snap, plexamp, plex)
     assert snap.stream_of(player_id) == 'PlexAmp'
+    assert snap.muted.get(player_id, False) is (player_id == 'office')
     assert snap.stream_of('bedroom') == 'AirPlay'
+
+
+def test_a_player_that_is_not_in_use_does_not_change_the_run(house):
+    snap, plexamp, plex = house
+    run.tick(_at(0), snap, plexamp, plex)
+    run.release('study', snap)
+    wake = _wake()
+    assert wake.run is not None and wake.run.released_ids == []
 
 
 def test_a_player_that_connects_late_joins_the_run(house):
@@ -367,7 +400,7 @@ def test_a_released_player_that_is_offline_leaves_the_run(house):
     run.tick(_at(0), snap, plexamp, plex)
     snap._group_of('kitchen').client_ids.remove('kitchen')
 
-    run.release('wake', 'kitchen', snap)
+    run.release('kitchen', snap)
 
     wake = _wake()
     assert wake.run is not None and 'kitchen' in wake.run.released_ids

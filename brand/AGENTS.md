@@ -4,9 +4,9 @@
 
 ## Principles
 
-1. **Monochrome.** Ink and paper only. The one non-monochrome token is `--accent-wash`, the `::selection` highlight; there is no general-purpose accent. The exceptions are the status colors (green for playing, gray for idle, red for not running, amber for a pending setup), the blue Info callout, and the automation palette (`--auto-*`), which marks each automation's card and chip.
+1. **Monochrome.** Ink and paper only. The one non-monochrome token is `--accent-wash`, the `::selection` highlight; there is no general-purpose accent. The exceptions are the status colors (green for playing, gray for idle, red for not running, amber for a pending setup), the notice washes (`--info-wash`, `--warning-wash`, `--error-wash`, `--note-wash` and `--important-wash`), and the automation palette (`--auto-*`), which marks each automation's card and chip.
 2. **Precision over ornament.** Structure comes from alignment, spacing, and restraint, not decoration.
-3. **Zero border radius** (`--radius: 0`). Every element is square, except the round stream chips, the round status dots, the round automation color swatches and the Info callout's rounded corners.
+3. **Zero border radius** (`--radius: 0`). Every element is square, except the round stream and automation chips (`.audera-chip`), the round status dots, and the round automation color swatches.
 4. **Underline CTAs and ghost chips.** No filled or colored buttons.
 5. **Motion only where it communicates state**, via `--duration` / `--ease`.
 6. **Light theme only.** One token set, no dark-mode toggle.
@@ -30,10 +30,21 @@ Per-role `font-variation-settings` live where they are used (`website/index.html
 | `accent` | `--ink` |
 | `positive` | `--up` |
 
-`audera/ui/components/theme.py`'s `_PAGE_CSS` sets Quasar's runtime custom properties (`--q-primary`/`-secondary`/`-accent`/`-positive`) straight from the tokens (`--q-primary: var(--ink)`, …), so `tokens.css` drives the slots with no Python hex to hand-sync and no `app.colors()` call. The paper background is applied as CSS (`background: var(--paper)` in `theme.py`), not a Quasar color slot. `theme.py` still keeps three hex constants (`INK`, `PAPER`, `PAPER_2`) for the two consumers that cannot resolve a CSS `var()`: the header's inline `style=` and the ECharts canvas in `response_plot.py`.
+`audera/ui/components/theme.py`'s `apply_defaults` sets Quasar's slots with `app.colors()`, from the hex constants `INK`, `INK_3` and `UP`. NiceGUI writes the slots as inline styles on the root element, and an inline style beats a stylesheet, so a CSS `--q-primary` override never takes effect. Keep the constants the same as `tokens.css`. The paper background is applied as CSS (`background: var(--paper)` in `theme.py`), not a Quasar color slot. The other hex constants (`PAPER`, `PAPER_2`) are for the consumers that cannot resolve a CSS `var()`: the header's inline `style=` and the ECharts canvas in `response_plot.py`.
 
 ## Consuming tokens
 
-- **Apps (NiceGUI):** `theme.py` serves `tokens.css` and fonts via `app.add_static_files()` and maps tokens to Quasar's `--q-*` slots in CSS. See `audera/ui/AGENTS.md`.
+- **Apps (NiceGUI):** `theme.py` serves `tokens.css` and fonts via `app.add_static_files()` and sets Quasar's slots with `app.colors()`. See `audera/ui/AGENTS.md`.
 - **Website (static):** `website/build.py` copies `tokens.css` and `fonts/` into `website/_site/brand/`, and the hand-written `website/index.html` links `brand/tokens.css` directly. The hero image uses `--radius-media` (12px) for rounded corners; the app default stays square (`--radius: 0`). See `website/AGENTS.md`.
-- **Wheel:** Hatch `force-include` in `pyproject.toml` copies `tokens.css` and `fonts/` into `audera/ui/static/brand/`; `theme.py` resolves the vendored copy first, repo-root `brand/` as fallback for editable installs.
+- **Wheel:** Hatch `force-include` in `pyproject.toml` copies `tokens.css`, `fonts/` and the `icon-*.png` files into `audera/ui/static/brand/`; `theme.py` resolves the vendored copy first, repo-root `brand/` as fallback for editable installs.
+
+## Home-screen icon
+
+`icon.svg` is the source of the web app's icon: "Audera" in Fraunces italic, paper on ink, inside the maskable safe zone. It reads `tokens.css`, so render it in a browser, not in an image viewer. After a change, render the three PNGs again from the repo root:
+
+```bash
+for size in 512 192 180; do
+  google-chrome --headless --hide-scrollbars --window-size=$size,$size --virtual-time-budget=3000 \
+    --screenshot=brand/icon-$size.png "file://$PWD/brand/icon.svg"
+done
+```

@@ -1,20 +1,34 @@
 """Helpers that more than one tab or page of the streamer app uses."""
 
-from typing import TYPE_CHECKING
+import asyncio
+from typing import TYPE_CHECKING, Literal
 
 from nicegui import ui
 
 from audera.dal import automations as automations_dal
 from audera.dal import sources as sources_dal
 from audera.dal import volume as volume_dal
+from audera.domains import household
 from audera.domains.sources import CATALOG
 from audera.errors import CommandError
 from audera.models.automation import Automation
+from audera.models.player import Player
 from audera.models.settings import Settings
+from audera.ui import components
 from audera.ui.streamer.pages._clients import _snapserver
 
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
+
+Tab = Literal['Players', 'Sources', 'Automations', 'Settings']
+
+# The toolbar's items, in order, with their Material Symbols (the `sym_o_` prefix in NiceGUI).
+TAB_ICONS: dict[Tab, str] = {
+    'Players': 'sym_o_hard_disk',
+    'Sources': 'sym_o_splitscreen_add',
+    'Automations': 'sym_o_automation',
+    'Settings': 'sym_o_settings',
+}
 
 
 def close_dialog(page: 'Page') -> None:
@@ -34,12 +48,69 @@ def close_dialog(page: 'Page') -> None:
         page._build_automations_page.refresh()
 
 
+async def unlock(page: 'Page', title: str, body: str = 'Enter the household passcode.', action: str = 'Unlock') -> bool:
+    """Unlocks `page` after the household passcode, and returns `True` when the page is unlocked.
+
+    Asks nothing when the page is already unlocked, or when no passcode is set. The page holds its
+    refreshes while the dialog is open. See `audera.domains.household` for the rule.
+    """
+    if page._unlocked or not await asyncio.to_thread(household.has_passcode):
+        page._unlocked = True
+        return True
+    page._dialog_open = True
+    try:
+        page._unlocked = await components.passcode.ask(title, body, action)
+    finally:
+        close_dialog(page)
+    return page._unlocked
+
+
+def tab_name(name: Tab) -> str:
+    """Returns the HTML for a tab that copy names: the tab's icon, then its name, which do not break apart."""
+    icon = TAB_ICONS[name].removeprefix('sym_o_')
+    icon_html = f'<i class="q-icon material-symbols-outlined" aria-hidden="true">{icon}</i>'
+    return f'<span class="audera-tab-name">{icon_html}{name}</span>'
+
+
+def toolbar(active: Tab, panels: ui.tab_panels | None = None) -> None:
+    """Renders the toolbar at the bottom of the page: one icon for each tab, with its name as the tooltip.
+
+    On `/`, `panels` is the page's tab panels, and Players, Sources and Settings change the panel in place,
+    so that the page keeps its unlock. From another page, they open `/?tab=…`. Automations always opens
+    `/automations`, which asks for the household passcode on each visit.
+    """
+    buttons: dict[Tab, ui.button] = {}
+
+    def _on_click(name: Tab) -> None:
+        if panels is None or name == 'Automations':
+            ui.navigate.to('/automations' if name == 'Automations' else f'/?tab={name}')
+            return
+        panels.set_value(name)
+        for other, button in buttons.items():
+            button.classes(add='audera-active' if other == name else '', remove='' if other == name else 'audera-active')
+
+    ui.query('.nicegui-content').classes('audera-with-toolbar')
+    with ui.footer().classes('audera-toolbar'):
+        for name, icon in TAB_ICONS.items():
+            button = ui.button(icon=icon, on_click=lambda n=name: _on_click(n)).props(f'flat no-caps aria-label={name}')
+            with button:
+                ui.tooltip(name)
+            if name == active:
+                button.classes('audera-active')
+            buttons[name] = button.mark(f'toolbar-{name.lower()}')
+
+
 def all_automations() -> list[Automation]:
     """Returns every automation, or `[]` when Audera cannot read them, so the tab still renders."""
     try:
         return automations_dal.get_all()
     except CommandError:
         return []
+
+
+def connected(clients: list[Player]) -> list[Player]:
+    """Returns the players in `clients` that are connected to Snapserver, in order."""
+    return [c for c in clients if c.connected]
 
 
 def enabled_ids() -> list[str]:

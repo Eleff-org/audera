@@ -56,23 +56,6 @@ def validate(a: Automation, others: list[Automation]) -> None:
             raise ValueError(f'{a.name} overlaps {other.name} on {names}. Change the start or the days.')
 
 
-def next_start(automations: list[Automation], now: datetime.datetime) -> tuple[Automation, datetime.datetime] | None:
-    """Returns the Schedule that starts next after `now`, with its start, or `None` when no Schedule is on."""
-    found: tuple[Automation, datetime.datetime] | None = None
-    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    for a in automations:
-        if not a.enabled or a.start is None:
-            continue
-        for _, start in _starts(a):
-            days_ahead = (start // (24 * 60) - now.weekday()) % 7
-            at = midnight + datetime.timedelta(days=days_ahead, minutes=start % (24 * 60))
-            if at <= now:
-                at += datetime.timedelta(days=7)
-            if found is None or at < found[1]:
-                found = (a, at)
-    return found
-
-
 def clock(t: datetime.time | datetime.datetime) -> str:
     """Returns `t` as a 12-hour time with AM or PM, such as "6:45 AM"."""
     return f'{t.hour % 12 or 12}:{t.minute:02d} {"AM" if t.hour < 12 else "PM"}'

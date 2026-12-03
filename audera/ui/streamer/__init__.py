@@ -97,8 +97,7 @@ def _on_settings_changed() -> None:
 
 
 def _on_automations_changed() -> None:
-    """Refresh the Players tab, the Settings tab's Automations row and the Automations page on every
-    connected client.
+    """Refresh the Players tab, the Settings tab and the Automations page on every connected client.
 
     Audera calls this after a write to the automations or the Plex token, such as the start and the
     end of a run, which change the players in use.
@@ -190,6 +189,7 @@ def run() -> None:
     page.load()
 
     components.theme.apply_defaults()
+    components.theme.apply_install()
 
     app.on_startup(_start)
     app.on_shutdown(scheduler.stop)

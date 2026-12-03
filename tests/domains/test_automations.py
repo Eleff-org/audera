@@ -85,25 +85,6 @@ def test_validate_a_schedule_needs_days_and_a_start(update):
         automations.validate(_automation(**update), [])
 
 
-def test_next_start_finds_the_soonest_schedule_that_is_on():
-    monday_7am = datetime.datetime(2026, 11, 30, 7, 0)
-    wake_up = _automation('wake', days=['mon', 'tue'])  # 6:45: Monday's run already started
-    weekend = _automation('weekend', days=['sat'], start=datetime.time(8, 30))
-    off = _automation('off', days=['mon'], start=datetime.time(9, 0), enabled=False)
-    manual = _automation('manual', starter='manual', days=[], start=None)
-
-    assert automations.next_start([weekend, wake_up, off, manual], monday_7am) == (
-        wake_up,
-        datetime.datetime(2026, 12, 1, 6, 45),
-    )
-    assert automations.next_start([weekend], monday_7am) == (weekend, datetime.datetime(2026, 12, 5, 8, 30))
-    assert automations.next_start([wake_up], datetime.datetime(2026, 11, 30, 6, 45)) == (
-        wake_up,
-        datetime.datetime(2026, 12, 1, 6, 45),
-    )
-    assert automations.next_start([off, manual], monday_7am) is None
-
-
 def test_next_color_takes_the_first_free_color():
     assert automations.next_color([]) == 'blue'
     assert automations.next_color([_automation(color='blue'), _automation(color='red')]) == 'orange'
@@ -170,14 +151,16 @@ def _playing(id: str = 'wake', **update) -> Automation:
         started_at=_MON.replace(hour=6, minute=45),
         previous_streams={'bedroom': 'AirPlay', 'kitchen': 'PlexAmp'},
         muted_ids=['office'],
+        silent_ids=['garage'],
         released_ids=['kitchen'],
     )
     return _automation(id, name='Wake up', run=run, **update)
 
 
 def test_players_in_use_are_the_players_in_the_run_and_the_muted_players_until_they_leave():
+    """Garage was muted on PlexAmp before the start, and is in use too."""
     in_use = automations.players_in_use([_automation('idle'), _playing()])
-    assert {player_id: a.id for player_id, a in in_use.items()} == {'bedroom': 'wake', 'office': 'wake'}
+    assert {player_id: a.id for player_id, a in in_use.items()} == {'bedroom': 'wake', 'office': 'wake', 'garage': 'wake'}
 
 
 def test_check_start_shows_the_notice_when_another_automation_plays():

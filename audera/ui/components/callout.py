@@ -1,20 +1,18 @@
-"""The Info callout: a blue box that shows an empty or blocked state of a page."""
+"""Notices: a colored wash that shows an empty or blocked state of a page, with no bar, icon or title."""
+
+from typing import Literal
 
 from nicegui import ui
 
+Kind = Literal['info', 'warning', 'error', 'note', 'important']
 
-def info(html: str) -> ui.column:
-    """Renders an Info callout with `html` as its text, and returns its column.
 
-    The caller can hide the column, or add a button to it with `with callout:`.
+def show(html: str, kind: Kind = 'info') -> ui.column:
+    """Renders a notice with `html` as its text, in the wash of `kind`, and returns its column.
+
+    Use `warning` for a state that asks the user to act, and `info` otherwise. The caller can hide the
+    column, or add a button to it with `with notice:`. A button keeps the underline style.
     """
-    with (
-        ui.column()
-        .classes('w-full gap-1 border-l-4 border-blue-500 rounded px-3 py-2')
-        .style('background-color: rgba(59, 130, 246, 0.1)') as column
-    ):
-        with ui.row().classes('items-center gap-1.5'):
-            ui.icon('info').classes('text-blue-600 text-base')
-            ui.label('Info').classes('text-sm font-semibold text-gray-800')
-        ui.html(html).classes('text-sm text-gray-700')
-    return column
+    with ui.column().classes('audera-notice w-full gap-1').style(f'background: var(--{kind}-wash)') as column:
+        ui.html(html)
+    return column.mark(f'notice-{kind}')

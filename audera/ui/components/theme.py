@@ -6,12 +6,15 @@ CSS that applies the light palette.
 
 Call ``apply_defaults()`` once from ``run()`` before ``ui.run()``.
 Call ``apply_page()`` once per page render (after ``ui.header``).
+The streamer also calls ``apply_install()`` once and ``install_page()`` on each page, so that a phone
+can add the web app to its home screen. The setup wizard does not.
 """
 
 import importlib.resources
 from pathlib import Path
 
-from nicegui import app, ui
+from fastapi.responses import JSONResponse
+from nicegui import Client, app, ui
 
 # ---- Brand token values (duplicated from tokens.css for app.colors) ----
 # Quasar's color API takes hex strings, not CSS var() references, so these are
@@ -146,6 +149,10 @@ _PAGE_CSS = """
       text-transform: none !important;
       transition: all var(--duration) var(--ease);
     }
+    /* The stream chip and the automation chip are round, the one exception to the square buttons. */
+    .q-btn.audera-chip {
+      border-radius: 9999px !important;
+    }
     .q-btn:not(.q-btn--flat) {
       background: none !important;
       color: var(--ink) !important;
@@ -210,7 +217,52 @@ _PAGE_CSS = """
       background: var(--ink) !important;
       color: var(--paper) !important;
     }
+
+    /* The toolbar's items: --ink-3 icons, and the active item in --ink with a short rule. */
+    .audera-toolbar .q-btn.q-btn--flat {
+      color: var(--ink-3) !important;
+      border-radius: 0 !important;
+      height: 100%;
+      width: 100%;
+    }
+    .audera-toolbar .q-btn.q-btn--flat.audera-active {
+      color: var(--ink) !important;
+    }
   }
+
+  /* The toolbar at the bottom (pages/_shared.toolbar). On a phone, a bar on paper over the full
+     width, above the home indicator. A plain browser tab gives env(safe-area-inset-bottom) = 0. */
+  .q-footer.audera-toolbar {
+    display: grid !important;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0 !important;
+    padding: 0 0 env(safe-area-inset-bottom) !important;
+    background: var(--paper) !important;
+    border-top: 1px solid var(--rule-strong);
+  }
+  .audera-toolbar .q-btn { height: 58px; }
+  .audera-toolbar .q-icon { font-size: 26px; }
+  .audera-toolbar .audera-active::after {
+    content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 28px; height: 2px; background: var(--ink);
+  }
+  /* A wider screen: the same toolbar floats, centered, with 8 px corners, and the page is one column. */
+  @media (min-width: 600px) {
+    .q-footer.audera-toolbar {
+      left: 50% !important; right: auto !important; bottom: 20px !important;
+      transform: translateX(-50%) !important;
+      width: 260px; padding: 0 10px !important;
+      border: 1px solid var(--rule-strong); border-radius: 8px;
+      box-shadow: 0 4px 16px var(--rule-strong);
+    }
+    .audera-toolbar .q-btn { height: 50px; }
+    .audera-toolbar .audera-active::after { top: auto; bottom: 4px; width: 18px; }
+    .nicegui-content.audera-with-toolbar { max-width: 520px; margin: 0 auto; padding-bottom: 48px; }
+  }
+
+  /* A tab that copy names: the tab's icon, then its name, which do not break apart. */
+  .audera-tab-name { white-space: nowrap; }
+  .audera-tab-name .q-icon { font-size: 17px; vertical-align: -3px; margin-right: 1px; }
 
   /* Automation editor: color swatches, day chips and single-choice rows. Plain elements, not
      q-btn, so the underline reset above does not apply. */
@@ -218,7 +270,6 @@ _PAGE_CSS = """
     width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
   }
   .audera-swatch[aria-pressed='true'] { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .audera-swatch.audera-used { opacity: .3; }
   .audera-day {
     display: inline-block; border: 1px solid var(--rule-strong); padding: 3px 9px; font-size: 13px;
     margin: 0 4px 4px 0; background: none; color: var(--ink); cursor: pointer;
@@ -243,6 +294,10 @@ _PAGE_CSS = """
     content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--ink);
   }
 
+  /* Notices (components/callout.py): a square wash with no bar, icon or title. */
+  .audera-notice { padding: 10px 12px; font-size: 14px; color: var(--ink-2); }
+  .audera-notice .q-btn { margin-top: 6px; }
+
   /* Household passcode: a centered PIN field, and the error under it. */
   .audera-pin { width: 160px; margin: 18px auto 6px; }
   .audera-pin .q-field__control { height: auto; min-height: 0; }
@@ -254,6 +309,89 @@ _PAGE_CSS = """
   .audera-error { color: var(--q-negative); font-size: 13px; text-align: center; min-height: 18px; }
 </style>
 """
+
+
+# The web app manifest. Both colors are ink, so that the phone's status bar runs into the header, and the
+# phone's own splash and the loading screen read as one screen.
+MANIFEST = {
+    'name': 'Audera',
+    'short_name': 'Audera',
+    'start_url': '/',
+    'display': 'standalone',
+    'theme_color': INK,
+    'background_color': INK,
+    'icons': [
+        {'src': f'/brand/icon-{size}.png', 'sizes': f'{size}x{size}', 'type': 'image/png', 'purpose': 'any maskable'}
+        for size in (192, 512)
+    ],
+}
+
+_INSTALL_HEAD = f"""
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/brand/icon-180.png">
+<meta name="theme-color" content="{INK}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Audera">
+<style>
+  /* The loading screen: "Audera" on ink with a thin loading bar, until the page connects. */
+  #audera-loading {{
+    position: fixed; inset: 0; z-index: 9999; background: var(--ink); color: var(--paper);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+    transition: opacity var(--duration) var(--ease);
+  }}
+  #audera-loading.audera-loaded {{ opacity: 0; pointer-events: none; }}
+  #audera-loading .audera-loading-word {{
+    font: 300 italic 44px var(--font-display); font-variation-settings: 'opsz' 40, 'SOFT' 100, 'wght' 300;
+  }}
+  #audera-loading .audera-loading-bar {{
+    width: 72px; height: 2px; overflow: hidden; background: color-mix(in srgb, var(--paper) 18%, transparent);
+  }}
+  #audera-loading .audera-loading-bar i {{
+    display: block; width: 24px; height: 100%; background: var(--paper);
+    animation: audera-loading 1.1s ease-in-out infinite alternate;
+  }}
+  @keyframes audera-loading {{ from {{ transform: translateX(0); }} to {{ transform: translateX(48px); }} }}
+  .audera-seen #audera-loading {{ display: none; }}
+</style>
+<script>
+  // The loading screen shows once for each browser tab, not on each navigation or reload.
+  if (sessionStorage.getItem('audera-loaded')) document.documentElement.classList.add('audera-seen');
+</script>
+"""
+
+_LOADING_HTML = (
+    '<div id="audera-loading" aria-hidden="true">'
+    '<div class="audera-loading-word">Audera</div><div class="audera-loading-bar"><i></i></div></div>'
+)
+
+# Idempotent, because NiceGUI calls the connect handler again after a reconnect.
+_HIDE_LOADING_JS = """
+const screen = document.getElementById('audera-loading');
+if (screen) { screen.classList.add('audera-loaded'); setTimeout(() => screen.remove(), 400); }
+sessionStorage.setItem('audera-loaded', '1');
+"""
+
+
+def apply_install() -> None:
+    """Serves the web app manifest at ``/manifest.webmanifest``. Call once from the streamer's ``run()``."""
+
+    @app.get('/manifest.webmanifest', include_in_schema=False)
+    def _manifest() -> JSONResponse:
+        return JSONResponse(MANIFEST, media_type='application/manifest+json')
+
+
+def install_page() -> None:
+    """Adds the install tags and the loading screen to the current page, and removes the screen when the page connects."""
+    ui.add_head_html(_INSTALL_HEAD)
+    ui.add_body_html(_LOADING_HTML)
+    ui.context.client.on_connect(hide_loading)
+
+
+def hide_loading(client: Client) -> None:
+    """Fades out the loading screen on `client`'s page, and removes it."""
+    client.run_javascript(_HIDE_LOADING_JS)
 
 
 def apply_page() -> None:

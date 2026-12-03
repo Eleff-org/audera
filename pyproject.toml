@@ -55,6 +55,9 @@ packages = ["audera"]
 [tool.hatch.build.targets.wheel.force-include]
 "brand/tokens.css" = "audera/ui/static/brand/tokens.css"
 "brand/fonts" = "audera/ui/static/brand/fonts"
+"brand/icon-180.png" = "audera/ui/static/brand/icon-180.png"
+"brand/icon-192.png" = "audera/ui/static/brand/icon-192.png"
+"brand/icon-512.png" = "audera/ui/static/brand/icon-512.png"
 
 [tool.uv]
 exclude-newer = "1 week"

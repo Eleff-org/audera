@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <!-- The source of icon-180.png, icon-192.png and icon-512.png: "Audera" in Fraunces italic, paper on
+       ink, inside the maskable safe zone (the center circle of 80 %). brand/AGENTS.md has the render step. -->
+  <style>
+    @import url('tokens.css');
+    rect { fill: var(--ink); }
+    text {
+      fill: var(--paper);
+      font-family: var(--font-display);
+      font-style: italic;
+      font-size: 118px;
+      font-variation-settings: 'opsz' 40, 'SOFT' 100, 'wght' 300;
+    }
+  </style>
+  <rect width="512" height="512"/>
+  <text x="256" y="256" text-anchor="middle" dominant-baseline="central">Audera</text>
+</svg>

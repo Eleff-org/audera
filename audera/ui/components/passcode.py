@@ -1,4 +1,4 @@
-"""Household passcode fields and dialogs (ADR 007)."""
+"""Household passcode fields and dialogs. See `audera.domains.household` for the rule."""
 
 import asyncio
 

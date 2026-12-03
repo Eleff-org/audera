@@ -15,7 +15,7 @@ import httpx
 from audera.clients import PlexAmpClient, SnapserverClient
 from audera.clients.plex import PlexClient
 from audera.dal import automations as automations_dal
-from audera.domains.automations import check_start, playing
+from audera.domains.automations import check_start, players_in_use, playing
 from audera.domains.automations.timeline import due, ends_at, gain
 from audera.domains.sources import attachable
 from audera.domains.sources.catalog import PLEXAMP
@@ -35,16 +35,23 @@ def _save(a: Automation, run: Run | None) -> Automation:
 
 
 def _record(a: Automation, now: datetime.datetime, snap: SnapserverClient, plexamp: PlexAmpClient) -> Run:
-    """Saves the players' streams, the players to mute and unmute and PlexAmp's volume, before any change."""
+    """Saves the players' streams, the players to mute and unmute, the muted players and PlexAmp's volume, before any change."""
     streams = {group.id: group.stream_id for group in snap.get_groups()}
     clients = [c for c in snap.get_clients() if c.connected and c.group_id in streams]
     previous = {c.id: streams[c.group_id] for c in clients if c.id in a.player_ids}
-    muted = [c.id for c in clients if c.id not in a.player_ids and streams[c.group_id] == PLEXAMP and not c.muted]
+    others = [c for c in clients if c.id not in a.player_ids and streams[c.group_id] == PLEXAMP]
+    muted = [c.id for c in others if not c.muted]
+    silent = [c.id for c in others if c.muted]
     # shortcut: covers the Mute switch only; a chosen player at volume 0 (CamillaDSP) stays silent. Add a CamillaDSP
     # client here if users hit it.
     unmuted = [c.id for c in clients if c.id in a.player_ids and c.muted]
     run = Run(
-        started_at=now, previous_streams=previous, muted_ids=muted, unmuted_ids=unmuted, previous_volume=plexamp.get_volume()
+        started_at=now,
+        previous_streams=previous,
+        muted_ids=muted,
+        silent_ids=silent,
+        unmuted_ids=unmuted,
+        previous_volume=plexamp.get_volume(),
     )
     _save(a, run)
     return run
@@ -72,7 +79,7 @@ def begin(
             snap.set_client_volume(player_id, 100, muted=True)
     plexamp.set_volume(0)
     server = plex.server()
-    plexamp.play_playlist(server, plex.create_play_queue(server, a.playlist))
+    plexamp.play_playlist(server, plex.create_play_queue(server, a.playlist, a.shuffle))
     a = _save(a, run.model_copy(update={'state': 'playing'}))
     step(a, now, plexamp)
     return a
@@ -162,24 +169,40 @@ def _move_back(previous_streams: dict[str, str], snap: SnapserverClient) -> None
             snap.set_group_stream(groups[player_id], stream_id)
 
 
-def release(automation_id: str, player_id: str, snap: SnapserverClient) -> None:
-    """Lets `player_id` leave the run of the automation `automation_id`, after the household passcode.
+def release(player_id: str, snap: SnapserverClient) -> None:
+    """Lets `player_id` leave the run that uses it, before the user changes the player. Does nothing for a player not in use.
 
-    A muted player is unmuted. A player that plays the run leaves the run's group and stays on
-    PlexAmp, where the user can move it.
+    Audera changes nothing else on the player: a muted player stays muted. A player that plays the run
+    leaves the run's group and stays on PlexAmp, so that a move of its group does not move the run.
     """
-    a = next((a for a in automations_dal.get_all() if a.id == automation_id), None)
-    run = a.run if a else None
-    if a is None or run is None or player_id in run.released_ids:
+    a = players_in_use(automations_dal.get_all()).get(player_id)
+    if a is None or a.run is None:
         return
+    run = a.run
     _save(a, run.model_copy(update={'released_ids': [*run.released_ids, player_id]}))
-    if player_id in run.muted_ids:
-        snap.set_client_volume(player_id, 100, muted=False)
     others = [p for p in run.previous_streams if p != player_id and p not in run.released_ids]
     if player_id in run.previous_streams and others:
         groups = {c.id: c.group_id for c in snap.get_clients()}
         if player_id in groups:  # a player that Snapserver no longer lists has no group to leave
             snap.set_group_clients(groups[player_id], others)
+
+
+def release_group(player_id: str, group_id: str, snap: SnapserverClient) -> str:
+    """Lets each player in use in the group of `player_id` leave its run, before the user moves the group.
+
+    A move takes the whole group, so each player in use in the group leaves its run. A player that plays a
+    run leaves the run's group, so Audera reads the groups again. Returns the id of the group to move.
+    """
+    in_use = players_in_use(automations_dal.get_all())
+    if not in_use:
+        return group_id
+    release(player_id, snap)
+    groups = {c.id: c.group_id for c in snap.get_clients()}
+    group_id = groups.get(player_id, group_id)
+    for other in in_use:
+        if other != player_id and groups.get(other) == group_id:
+            release(other, snap)
+    return group_id
 
 
 def start(

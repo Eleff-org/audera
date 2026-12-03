@@ -3,6 +3,7 @@
 from dotenv import load_dotenv
 from nicegui import Client, app, context, ui
 
+from audera.ui import components
 from audera.ui.streamer.pages import automations, dsp, index, players, settings, sources
 from audera.ui.streamer.pages._clients import _load_settings
 
@@ -39,6 +40,9 @@ class Page:
         # Set while the PlexAmp claim flow is mid-OAuth. A Sources tab refresh deletes the flow's
         # elements and cancels its timers, so a source toggle raised during a claim is refused.
         self._claim_in_flight: bool = False
+        # Set after the right household passcode (`_shared.unlock`). Each route builds its own `Page`, so
+        # the tabs of `/` share one unlock and `/automations` has its own. A reload locks the page again.
+        self._unlocked: bool = False
 
     def load(self) -> None:
         """Registers page routes, each of which builds its own `Page`."""
@@ -61,7 +65,7 @@ class Page:
         await dsp.render(self, player_id)
 
     async def automations(self) -> None:
-        """Renders the Automations page, under Settings."""
+        """Renders the Automations page, which the toolbar opens."""
         await automations.render(self)
 
     # The refreshable tabs stay `@ui.refreshable` *methods* so each `Page` instance keys
@@ -103,6 +107,7 @@ async def _index(tab: str = 'Players', passcode: str = '') -> None:
     client = context.client
     _registry[client.id] = page
     client.on_disconnect(lambda: _registry.pop(client.id, None))
+    components.theme.install_page()
     await page.index(tab, passcode)
 
 
@@ -113,6 +118,7 @@ async def _dsp(player_id: str) -> None:
     client = context.client
     _registry[client.id] = page
     client.on_disconnect(lambda: _registry.pop(client.id, None))
+    components.theme.install_page()
     await page.dsp(player_id)
 
 
@@ -123,4 +129,5 @@ async def _automations() -> None:
     client = context.client
     _registry[client.id] = page
     client.on_disconnect(lambda: _registry.pop(client.id, None))
+    components.theme.install_page()
     await page.automations()

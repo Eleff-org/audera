@@ -112,6 +112,7 @@ These rules apply to the text in `README.md`, `docs/`, the web app's labels and 
 - Put one idea in each paragraph. Split a dense paragraph into a list.
 - Document each fact in one place (see "Where knowledge goes").
 - Use the glossary terms exactly. When you cite an error or a notice, copy its exact text.
+- When an instruction or a description in the web app names a tab, show the tab's icon before the word, with `_shared.tab_name`. Don't add an icon to a dialog title or a button.
 - Use ASD-STE100 verbs, extended with audio verbs such as play, stream, mute and fade. Use "is playing" to say that something plays now, such as "Wake up is playing". This is the one "-ing" form.
 
 ## Glossary
@@ -122,7 +123,7 @@ Use these terms in prose. Names in the code follow Snapcast and CamillaDSP, such
 |---|---|---|
 | **Streamer** | The one device per household that hosts the web app and the sources, and also plays audio as a player. | hub, server, controller |
 | **Player** | A device that plays audio in one room. A Snapcast client in the code. | client (in prose), speaker, node |
-| **web app** | The Streamer's local site at `audera.local`, with the Players, Sources and Settings tabs, the DSP page and the Automations page. | web UI, frontend, admin panel |
+| **web app** | The Streamer's local site at `audera.local`, with the Players, Sources, Automations and Settings toolbar, and the DSP page. | web UI, frontend, admin panel |
 | **provision** (v.) | Install Audera on a device with `os/dietpi/setup/provision.sh`. | flash (that is for the SD card), deploy |
 | **Wi-Fi Setup** | The steps that join a provisioned device to the home Wi-Fi, from the device's own setup network. | onboarding |
 | **setup network** | The Wi-Fi network that a device opens for Wi-Fi Setup, named after `--hostname` or `audera-<id>`. | AP, access point (in prose) |
@@ -137,9 +138,9 @@ Use these terms in prose. Names in the code follow Snapcast and CamillaDSP, such
 | **preset** | A named set of bands that the user can add to any player's DSP. | profile, template |
 | **pre-amp** | The gain in dB before the bands. Audera sets it from the bands, so that the response never clips. | preamp, gain (alone) |
 | **automation** | A PlexAmp playlist that Audera plays on chosen players for a set time, with a fade in and a fade out. | schedule (for the whole thing), alarm, routine |
-| **in use** | A player that an automation plays on, or keeps muted on PlexAmp, while the automation plays. The user enters the household passcode to change it. | held, locked, busy |
+| **in use** | A player that an automation plays on, or keeps muted on PlexAmp, while the automation plays. The user enters the household passcode once to unlock it. | held, locked, busy |
 | **starter** | What starts an automation: **Schedule** (days and a time) or **Manual** (the user taps Start). | trigger |
-| **household passcode** | The 4 to 8 digits that Audera asks for before anyone changes an automation (ADR 007). | PIN (in prose), password |
+| **household passcode** | The 4 to 8 digits that Audera asks for once to open the Automations page or to change a player in use (`audera/domains/household.py`). | PIN (in prose), password |
 | **feature option** | One of the two or three UX choices for a feature on the Settings tab (ADR 004). | feature flag (in prose), experiment |
 
 ## Commits & PRs
