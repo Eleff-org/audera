@@ -353,7 +353,12 @@ _INSTALL_HEAD = f"""
     animation: audera-loading 1.1s ease-in-out infinite alternate;
   }}
   @keyframes audera-loading {{ from {{ transform: translateX(0); }} to {{ transform: translateX(48px); }} }}
+  .audera-seen #audera-loading {{ display: none; }}
 </style>
+<script>
+  // The loading screen shows once for each browser tab, not on each navigation or reload.
+  if (sessionStorage.getItem('audera-loaded')) document.documentElement.classList.add('audera-seen');
+</script>
 """
 
 _LOADING_HTML = (
@@ -365,6 +370,7 @@ _LOADING_HTML = (
 _HIDE_LOADING_JS = """
 const screen = document.getElementById('audera-loading');
 if (screen) { screen.classList.add('audera-loaded'); setTimeout(() => screen.remove(), 400); }
+sessionStorage.setItem('audera-loaded', '1');
 """
 
 

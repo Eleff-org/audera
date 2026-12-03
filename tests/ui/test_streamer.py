@@ -3777,18 +3777,24 @@ async def test_automations_page_has_no_breadcrumb(automations_ready, user: User)
 
 @pytest.mark.parametrize('route', ['/', '/automations', '/player/abc123/dsp'])
 async def test_each_page_carries_the_install_tags_and_the_loading_screen(automations_ready, mock_camilladsp, user: User, route):
-    """The loading screen covers the page until the page connects. Then the connect handler removes it."""
+    """The loading screen covers the page until the page connects. Then the connect handler removes it.
+
+    The connect handler marks the browser tab, and the head hides the screen on a tab that is marked, so the screen
+    shows only on the first load in each tab.
+    """
     Page().load()
     client = await user.open(route)
     for tag in ('rel="manifest" href="/manifest.webmanifest"', 'rel="apple-touch-icon" href="/brand/icon-180.png"'):
         assert tag in client.head_html
     assert f'name="theme-color" content="{components.theme.INK}"' in client.head_html
     assert 'id="audera-loading"' in client.body_html
+    assert "sessionStorage.getItem('audera-loaded')" in client.head_html
     assert components.theme.hide_loading in client.connect_handlers
 
     scripts: list[str] = []
     components.theme.hide_loading(cast(Client, SimpleNamespace(run_javascript=scripts.append)))
     assert "getElementById('audera-loading')" in scripts[0] and 'remove()' in scripts[0]
+    assert "sessionStorage.setItem('audera-loaded'" in scripts[0]
 
 
 async def test_the_manifest_and_the_icons_let_a_phone_install_the_web_app(audera_home):
