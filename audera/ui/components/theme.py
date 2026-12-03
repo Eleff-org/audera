@@ -146,6 +146,10 @@ _PAGE_CSS = """
       text-transform: none !important;
       transition: all var(--duration) var(--ease);
     }
+    /* The stream chip and the automation chip are round, the one exception to the square buttons. */
+    .q-btn.audera-chip {
+      border-radius: 9999px !important;
+    }
     .q-btn:not(.q-btn--flat) {
       background: none !important;
       color: var(--ink) !important;

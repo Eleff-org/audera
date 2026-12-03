@@ -508,7 +508,7 @@ def _build_stream_chip(page: 'Page', client: Player, assignment: _Assignment, st
         chip = (
             ui.button(color=None)
             .props('flat dense no-caps')
-            .classes(f'rounded-full px-3 py-1 {tint}')
+            .classes(f'audera-chip px-3 py-1 {tint}')
             .mark(f'player-stream player-stream-{client.id}')
         )
         with chip:
@@ -668,7 +668,7 @@ def _build_automation_chip(page: 'Page', a: Automation | None) -> ui.button:
     chip = (
         ui.button(color=None, on_click=_on_unlock)
         .props('flat dense no-caps')
-        .classes('rounded-full px-3 py-1 text-sm')
+        .classes('audera-chip px-3 py-1 text-sm')
         .style(f'color: var(--auto-{a.color}); background: var(--auto-{a.color}-wash)')
     )
     with chip, ui.row(wrap=False).classes('items-center gap-1'):

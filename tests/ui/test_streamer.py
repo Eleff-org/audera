@@ -3578,6 +3578,15 @@ async def test_players_tab_by_player_keeps_the_stream_chip_disabled_beside_the_a
     assert _elements(user, marker='player-automation-def456') == []
 
 
+async def test_players_tab_stream_and_automation_chips_are_round(living_room_in_use, user: User):
+    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
+    Page().load()
+    await user.open('/')
+    await user.should_see(marker='player-automation-abc123')
+    for marker in ('player-stream-def456', 'player-automation-abc123'):
+        assert 'audera-chip' in _only(user, ui.button, marker).classes
+
+
 async def test_players_tab_move_menu_greys_plexamp_in_use(living_room_in_use, user: User):
     settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
     Page().load()
