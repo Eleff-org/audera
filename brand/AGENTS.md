@@ -30,10 +30,10 @@ Per-role `font-variation-settings` live where they are used (`website/index.html
 | `accent` | `--ink` |
 | `positive` | `--up` |
 
-`audera/ui/components/theme.py`'s `_PAGE_CSS` sets Quasar's runtime custom properties (`--q-primary`/`-secondary`/`-accent`/`-positive`) straight from the tokens (`--q-primary: var(--ink)`, …), so `tokens.css` drives the slots with no Python hex to hand-sync and no `app.colors()` call. The paper background is applied as CSS (`background: var(--paper)` in `theme.py`), not a Quasar color slot. `theme.py` still keeps three hex constants (`INK`, `PAPER`, `PAPER_2`) for the two consumers that cannot resolve a CSS `var()`: the header's inline `style=` and the ECharts canvas in `response_plot.py`.
+`audera/ui/components/theme.py`'s `apply_defaults` sets Quasar's slots with `app.colors()`, from the hex constants `INK`, `INK_3` and `UP`. NiceGUI writes the slots as inline styles on the root element, and an inline style beats a stylesheet, so a CSS `--q-primary` override never takes effect. Keep the constants the same as `tokens.css`. The paper background is applied as CSS (`background: var(--paper)` in `theme.py`), not a Quasar color slot. The other hex constants (`PAPER`, `PAPER_2`) are for the consumers that cannot resolve a CSS `var()`: the header's inline `style=` and the ECharts canvas in `response_plot.py`.
 
 ## Consuming tokens
 
-- **Apps (NiceGUI):** `theme.py` serves `tokens.css` and fonts via `app.add_static_files()` and maps tokens to Quasar's `--q-*` slots in CSS. See `audera/ui/AGENTS.md`.
+- **Apps (NiceGUI):** `theme.py` serves `tokens.css` and fonts via `app.add_static_files()` and sets Quasar's slots with `app.colors()`. See `audera/ui/AGENTS.md`.
 - **Website (static):** `website/build.py` copies `tokens.css` and `fonts/` into `website/_site/brand/`, and the hand-written `website/index.html` links `brand/tokens.css` directly. The hero image uses `--radius-media` (12px) for rounded corners; the app default stays square (`--radius: 0`). See `website/AGENTS.md`.
 - **Wheel:** Hatch `force-include` in `pyproject.toml` copies `tokens.css` and `fonts/` into `audera/ui/static/brand/`; `theme.py` resolves the vendored copy first, repo-root `brand/` as fallback for editable installs.

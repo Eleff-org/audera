@@ -34,7 +34,7 @@ A page under Settings, such as the Automations page, opens from a row on the Set
 Consume the brand tokens per `brand/AGENTS.md`; UI adds three rules:
 
 - Never hard-code hex. Use `var(--token)` in CSS/Tailwind or the `theme.*` constants in Python.
-- `components/theme.py` is the sole adapter: the only file that calls `app.add_static_files()` for brand assets and the only one that sets Quasar's `--q-*` color slots (in `_PAGE_CSS`, from the tokens).
+- `components/theme.py` is the sole adapter: the only file that calls `app.add_static_files()` for brand assets and the only one that sets Quasar's color slots (`apply_defaults` calls `app.colors()` with `INK`, `INK_3` and `UP`, which must match `tokens.css`).
 - Light palette only; no dark mode.
 
 ## Style
