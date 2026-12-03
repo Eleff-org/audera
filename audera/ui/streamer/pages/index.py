@@ -7,20 +7,20 @@ from nicegui import ui
 import audera
 from audera.domains import household
 from audera.ui import components
+from audera.ui.streamer.pages._shared import toolbar
 from audera.ui.streamer.pages.settings import open_passcode_dialog
 
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
 
-# `ui.tabs.on_value_change` reports the tab name rather than the `ui.tab` element, so the handler
-# and the constructor must agree on the string.
+# The panel names, which the toolbar sets as the panels' value.
 _PLAYERS_TAB = 'Players'
 _SOURCES_TAB = 'Sources'
 _SETTINGS_TAB = 'Settings'
 
 
 async def render(page: 'Page', tab: str = _PLAYERS_TAB, passcode: str = '') -> None:
-    """Renders the main dashboard page, on `tab` (a tab name, such as "Settings").
+    """Renders the main dashboard page, on `tab` (a tab name, such as "Settings"), with the toolbar.
 
     `passcode='set'` also opens the household passcode dialog, for the Automations page's "Set passcode".
 
@@ -29,18 +29,15 @@ async def render(page: 'Page', tab: str = _PLAYERS_TAB, passcode: str = '') -> N
     """
     components.header.render(audera.NAME.capitalize())
 
-    with ui.tabs().classes('w-full') as tabs:
-        players_tab = ui.tab(_PLAYERS_TAB)
-        sources_tab = ui.tab(_SOURCES_TAB)
-        settings_tab = ui.tab(_SETTINGS_TAB)
-
-    with ui.tab_panels(tabs, value=tab if tab in (_SOURCES_TAB, _SETTINGS_TAB) else _PLAYERS_TAB).classes('w-full'):
-        with ui.tab_panel(players_tab):
+    active = tab if tab in (_SOURCES_TAB, _SETTINGS_TAB) else _PLAYERS_TAB
+    with ui.tab_panels(value=active).classes('w-full') as panels:
+        with ui.tab_panel(_PLAYERS_TAB):
             page._build_players_tab()  # type: ignore
-        with ui.tab_panel(sources_tab):
+        with ui.tab_panel(_SOURCES_TAB):
             page._build_sources_tab()  # type: ignore
-        with ui.tab_panel(settings_tab):
+        with ui.tab_panel(_SETTINGS_TAB):
             page._build_settings_tab()  # type: ignore
+    toolbar(active, panels)
 
     entered_sources = False
 
@@ -55,6 +52,6 @@ async def render(page: 'Page', tab: str = _PLAYERS_TAB, passcode: str = '') -> N
             return
         page._build_sources_tab.refresh()
 
-    tabs.on_value_change(_on_tab_change)
+    panels.on_value_change(_on_tab_change)
     if passcode == 'set':
         open_passcode_dialog(page, household.has_passcode())

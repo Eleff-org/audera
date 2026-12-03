@@ -1,12 +1,10 @@
 """The Settings tab of the streamer app."""
 
 import asyncio
-import datetime
 from typing import TYPE_CHECKING
 
 from nicegui import ui
 
-from audera.dal import automations as automations_dal
 from audera.dal import balance as balance_dal
 from audera.dal import settings as settings_dal
 from audera.domains import automations, household
@@ -22,6 +20,7 @@ from audera.ui.streamer.pages._shared import (
     connected,
     notify_failure,
     status_dot,
+    tab_name,
 )
 
 if TYPE_CHECKING:
@@ -65,7 +64,6 @@ def build_settings_tab(page: 'Page') -> None:
             restore.set_enabled(balance_dal.exists())
 
     _build_passcode_section(page)
-    _build_automations_row()
 
     ui.label('Features').classes('text-lg font-medium mb-2')
     for feature in features.FEATURES:
@@ -80,7 +78,9 @@ def build_settings_tab(page: 'Page') -> None:
 def _build_passcode_section(page: 'Page') -> None:
     """Renders the household passcode section: "Passcode set" on the left, Set or Change on the right."""
     ui.label('Household passcode').classes('text-lg font-medium mb-2')
-    ui.label('Audera asks for it before anyone changes an automation.').classes('text-sm text-gray-500 mb-2')
+    ui.html(
+        f'Enter the household passcode to open {tab_name("Automations")} or to change a player while an automation is playing.'
+    ).classes('text-sm text-gray-500 mb-2')
     is_set = household.has_passcode()
     with ui.row().classes('mb-4 w-full items-center justify-between h-9'):
         with ui.row().classes('gap-1 items-center').mark('passcode-status'):
@@ -88,36 +88,6 @@ def _build_passcode_section(page: 'Page') -> None:
                 status_dot('Passcode set', 'green')
                 ui.label('Passcode set').classes('text-sm text-gray-500')
         ui.button('Change' if is_set else 'Set', on_click=lambda: open_passcode_dialog(page, is_set)).mark('set-passcode')
-
-
-def _automations_status(now: datetime.datetime) -> tuple[str, str | None]:
-    """Returns the Automations row's text at `now`, and its dot hue or `None` for no dot."""
-    try:
-        all_ = automations_dal.get_all()
-    except CommandError:
-        return 'Audera could not read the automations.', None
-    playing = automations.playing(all_)
-    if playing is not None:
-        return f'{playing.name} is playing', 'green'
-    found = automations.next_start(all_, now)
-    if found is not None:
-        a, at = found
-        return f'{a.name} plays next, {at:%a} at {automations.clock(at)}', 'gray'
-    if automations.any_enabled(all_):
-        return 'No Schedule is on', None
-    return 'No automation is on', None
-
-
-def _build_automations_row() -> None:
-    """Renders the Automations row: a status on the left, and Open on the right."""
-    ui.label('Automations').classes('text-lg font-medium mb-2')
-    text, hue = _automations_status(datetime.datetime.now())
-    with ui.row().classes('mb-4 w-full items-center justify-between h-9'):
-        with ui.row().classes('gap-1 items-center').mark('automations-status'):
-            if hue is not None:
-                status_dot(text, hue)
-            ui.label(text).classes('text-sm text-gray-500')
-        ui.button('Open', on_click=lambda: ui.navigate.to('/automations')).mark('open-automations')
 
 
 def open_passcode_dialog(page: 'Page', is_set: bool) -> None:

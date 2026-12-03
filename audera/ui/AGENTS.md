@@ -10,7 +10,7 @@ When `pages.py` outgrows a few hundred lines, split it into a `pages/` package: 
 
 The streamer's `pages/` follows this: `index.py` renders the tabs, `players.py`, `sources.py` and `settings.py` each build one tab, and `_shared.py` holds the public helpers that more than one tab or page uses. A page module imports no private name from another page module.
 
-A page under Settings, such as the Automations page, opens from a row on the Settings tab: a status dot and text on the left, and an Open button on the right. The page shows the DSP page's breadcrumb, with the back arrow on the right.
+The toolbar at the bottom (`_shared.toolbar`) opens Players, Sources, Automations and Settings. On `/` it changes the tab panel in place, so that the page keeps its unlock. A page under a tab, such as the DSP page, shows no toolbar and shows the breadcrumb with the back arrow on the right.
 
 `ui/setup` is the exception: it shares one instance and stores live `ui.element` handles on `self`, since it serves a single onboarding browser over its own access point.
 
@@ -23,7 +23,7 @@ A page under Settings, such as the Automations page, opens from a row on the Set
 - Poll with `ui.timer(interval, callback)`.
 - Notify with `ui.notify(msg, position='top-right', type='positive'|'negative'|'warning')`.
 - Show an empty or blocked state of a page with `components.callout.show(html, kind)`: `warning` for a state that asks the user to act, `info` otherwise.
-- Write each button label in sentence case. `components/theme.py` shows a button label as written; only the tabs are uppercase.
+- Write each button label in sentence case. `components/theme.py` shows a button label as written.
 - Make a field for digits with `components.passcode.field(label)`, which sets `inputmode=numeric`, so a phone opens its number keypad.
 - While the page is locked, disable every control on a player card that is in use by an automation, with `set_enabled(False)`. The automation chip is the one control that stays enabled, and it unlocks the page (`players._build_automation_chip`).
 - Ask for the household passcode with `_shared.unlock(page, title, body)`, which asks once for each page and sets `page._unlocked`.

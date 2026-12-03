@@ -214,7 +214,52 @@ _PAGE_CSS = """
       background: var(--ink) !important;
       color: var(--paper) !important;
     }
+
+    /* The toolbar's items: --ink-3 icons, and the active item in --ink with a short rule. */
+    .audera-toolbar .q-btn.q-btn--flat {
+      color: var(--ink-3) !important;
+      border-radius: 0 !important;
+      height: 100%;
+      width: 100%;
+    }
+    .audera-toolbar .q-btn.q-btn--flat.audera-active {
+      color: var(--ink) !important;
+    }
   }
+
+  /* The toolbar at the bottom (pages/_shared.toolbar). On a phone, a bar on paper over the full
+     width, above the home indicator. A plain browser tab gives env(safe-area-inset-bottom) = 0. */
+  .q-footer.audera-toolbar {
+    display: grid !important;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0 !important;
+    padding: 0 0 env(safe-area-inset-bottom) !important;
+    background: var(--paper) !important;
+    border-top: 1px solid var(--rule-strong);
+  }
+  .audera-toolbar .q-btn { height: 58px; }
+  .audera-toolbar .q-icon { font-size: 26px; }
+  .audera-toolbar .audera-active::after {
+    content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 28px; height: 2px; background: var(--ink);
+  }
+  /* A wider screen: the same toolbar floats, centered, with 8 px corners, and the page is one column. */
+  @media (min-width: 600px) {
+    .q-footer.audera-toolbar {
+      left: 50% !important; right: auto !important; bottom: 20px !important;
+      transform: translateX(-50%) !important;
+      width: 260px; padding: 0 10px !important;
+      border: 1px solid var(--rule-strong); border-radius: 8px;
+      box-shadow: 0 4px 16px var(--rule-strong);
+    }
+    .audera-toolbar .q-btn { height: 50px; }
+    .audera-toolbar .audera-active::after { top: auto; bottom: 4px; width: 18px; }
+    .nicegui-content.audera-with-toolbar { max-width: 520px; margin: 0 auto; padding-bottom: 48px; }
+  }
+
+  /* A tab that copy names: the tab's icon, then its name, which do not break apart. */
+  .audera-tab-name { white-space: nowrap; }
+  .audera-tab-name .q-icon { font-size: 17px; vertical-align: -3px; margin-right: 1px; }
 
   /* Automation editor: color swatches, day chips and single-choice rows. Plain elements, not
      q-btn, so the underline reset above does not apply. */

@@ -1,7 +1,7 @@
 """Helpers that more than one tab or page of the streamer app uses."""
 
 import asyncio
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from nicegui import ui
 
@@ -19,6 +19,16 @@ from audera.ui.streamer.pages._clients import _snapserver
 
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
+
+Tab = Literal['Players', 'Sources', 'Automations', 'Settings']
+
+# The toolbar's items, in order, with their Material Symbols (the `sym_o_` prefix in NiceGUI).
+TAB_ICONS: dict[Tab, str] = {
+    'Players': 'sym_o_hard_disk',
+    'Sources': 'sym_o_splitscreen_add',
+    'Automations': 'sym_o_automation',
+    'Settings': 'sym_o_settings',
+}
 
 
 def close_dialog(page: 'Page') -> None:
@@ -53,6 +63,41 @@ async def unlock(page: 'Page', title: str, body: str = 'Enter the household pass
     finally:
         close_dialog(page)
     return page._unlocked
+
+
+def tab_name(name: Tab) -> str:
+    """Returns the HTML for a tab that copy names: the tab's icon, then its name, which do not break apart."""
+    icon = TAB_ICONS[name].removeprefix('sym_o_')
+    icon_html = f'<i class="q-icon material-symbols-outlined" aria-hidden="true">{icon}</i>'
+    return f'<span class="audera-tab-name">{icon_html}{name}</span>'
+
+
+def toolbar(active: Tab, panels: ui.tab_panels | None = None) -> None:
+    """Renders the toolbar at the bottom of the page: one icon for each tab, with its name as the tooltip.
+
+    On `/`, `panels` is the page's tab panels, and Players, Sources and Settings change the panel in place,
+    so that the page keeps its unlock. From another page, they open `/?tab=…`. Automations always opens
+    `/automations`, which asks for the household passcode on each visit.
+    """
+    buttons: dict[Tab, ui.button] = {}
+
+    def _on_click(name: Tab) -> None:
+        if panels is None or name == 'Automations':
+            ui.navigate.to('/automations' if name == 'Automations' else f'/?tab={name}')
+            return
+        panels.set_value(name)
+        for other, button in buttons.items():
+            button.classes(add='audera-active' if other == name else '', remove='' if other == name else 'audera-active')
+
+    ui.query('.nicegui-content').classes('audera-with-toolbar')
+    with ui.footer().classes('audera-toolbar'):
+        for name, icon in TAB_ICONS.items():
+            button = ui.button(icon=icon, on_click=lambda n=name: _on_click(n)).props(f'flat no-caps aria-label={name}')
+            with button:
+                ui.tooltip(name)
+            if name == active:
+                button.classes('audera-active')
+            buttons[name] = button.mark(f'toolbar-{name.lower()}')
 
 
 def all_automations() -> list[Automation]:

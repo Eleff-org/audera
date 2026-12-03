@@ -1,4 +1,4 @@
-"""The Automations page, under Settings: add, change, delete, turn on and turn off automations.
+"""The Automations page, from the toolbar: add, change, delete, turn on and turn off automations.
 
 Audera asks for the household passcode once, when the page opens (see `audera.domains.household`).
 After that, nothing on the page asks again. Start plays a Manual automation; the switch stops a run.
@@ -27,13 +27,13 @@ from audera.models.plex import Playlist
 from audera.ui import components
 from audera.ui.streamer import broker, commands
 from audera.ui.streamer.pages._clients import _plexamp, _snapserver
-from audera.ui.streamer.pages._shared import close_dialog, notify_failure, unlock
+from audera.ui.streamer.pages._shared import close_dialog, notify_failure, tab_name, toolbar, unlock
 
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
 
-NO_PASSCODE_MESSAGE = 'Set a household passcode in Settings to use automations.'
-PLEXAMP_OFF_MESSAGE = 'Turn on PlexAmp in Sources to use automations.'
+NO_PASSCODE_MESSAGE = f'Set a household passcode in {tab_name("Settings")} to use automations.'
+PLEXAMP_OFF_MESSAGE = f'Turn on PlexAmp in {tab_name("Sources")} to use automations.'
 NO_PLEX_MESSAGE = 'Connect Plex, so that Audera can show your playlists.'
 LOCKED_MESSAGE = 'Enter the household passcode to see the automations.'
 EMPTY_MESSAGE = (
@@ -71,23 +71,16 @@ def _when_label(a: Automation) -> str:
 
 
 async def render(page: 'Page') -> None:
-    """Renders the Automations page: the breadcrumb and the page body, then asks for the household passcode.
+    """Renders the Automations page: the page body and the toolbar, then asks for the household passcode.
 
     NiceGUI sends the page only when this coroutine waits for the connection, so the dialog opens after
     the connection. The body shows nothing while the dialog is open.
     """
     components.header.render(audera.NAME.capitalize())
     with ui.column().classes('w-full gap-3'):
-        with ui.row().classes('items-center justify-between w-full'):
-            with ui.row().classes('items-center gap-2 text-sm'):
-                ui.link('Settings', SETTINGS_URL).classes('text-gray-500 no-underline hover:text-gray-700')
-                ui.label('›').classes('text-gray-400')
-                ui.label('Automations').classes('text-gray-800 font-medium')
-            ui.button(icon='arrow_back', on_click=lambda: ui.navigate.to(SETTINGS_URL)).props(
-                'flat dense round size=sm aria-label=Back'
-            ).mark('automations-back')
         page._dialog_open = True  # the body shows nothing until the passcode dialog closes
         page._build_automations_page()  # type: ignore
+    toolbar('Automations')
     client = ui.context.client
     try:
         await client.connected(timeout=_CONNECT_TIMEOUT)

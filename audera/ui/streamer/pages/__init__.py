@@ -64,7 +64,7 @@ class Page:
         await dsp.render(self, player_id)
 
     async def automations(self) -> None:
-        """Renders the Automations page, under Settings."""
+        """Renders the Automations page, which the toolbar opens."""
         await automations.render(self)
 
     # The refreshable tabs stay `@ui.refreshable` *methods* so each `Page` instance keys
