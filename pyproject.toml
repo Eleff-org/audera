@@ -22,7 +22,7 @@ dependencies = [
     "nicegui==4.0.0",
     "fastapi==0.165.0",
     "python-dotenv==1.2.4",
-    "httpx==0.28.1",
+    "httpx==0.29.0",
     "websockets==17.4",
     "pyyaml==6.0.4",
     "camilladsp-plot @ git+https://github.com/HEnquist/pycamilladsp-plot@v3.0.2",
