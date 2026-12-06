@@ -143,6 +143,26 @@ Use these terms in prose. Names in the code follow Snapcast and CamillaDSP, such
 | **household passcode** | The 4 to 8 digits that Audera asks for once to open the Automations page or to change a player in use (`audera/domains/household.py`). | PIN (in prose), password |
 | **feature option** | One of the two or three UX choices for a feature on the Settings tab (ADR 004). | feature flag (in prose), experiment |
 
+## Issues
+
+An issue holds one change that one PR can close. Before you open an issue, search the open issues with `gh issue list --search "<file or symbol>"`, and add to an issue that already covers the change.
+
+- **Title:** Write one sentence that says what the user sees now, or what changes for the user, for example `Players that shared a group go back to one group after an automation`.
+  - Follow the PR title rules: no issue number, no prefix such as `bug:`, and no trailing period.
+  - Don't describe the work, as in `Fix the scheduler` or `Refactor players.py`.
+- **Body:** Write these sections in this order, with the Writing rules and the Glossary:
+  - `## Problem`: what happens now. For a bug, give the steps, the result and the expected result.
+  - `## Direction`: the change you propose, if you know it. Name what is out of scope.
+  - `## Done when`: each check that a PR must pass to close the issue, such as a test or a doc change.
+  - The last line says where the issue came from, for example `Found in the review of #114 (finding 01M8MTGEJ44Y).`
+- **Code:** Point at code as `file` → `symbol`, not as `file:line`, because line numbers change when the code changes.
+- **Labels:** Add one type label and each area label that applies. `gh label list` shows each label with its meaning.
+  - Type: `bug`, `enhancement`, `documentation`, `cleanup`.
+  - Area: `web app`, `automations`, `sources`, `players`, `dsp`, `os`, `website`.
+  - Status: `deferred`.
+- **Keep the body current:** When a comment or a decision changes the scope, edit the body with `gh issue edit <n> --body-file <file>`. The body holds the whole *Done when*, so a reader doesn't need to read the comments.
+- **Merge:** When another issue takes the scope, move the scope into that issue's body. Then close the issue with `gh issue close <n> --reason "not planned" --comment "Merged into #<m>."`.
+
 ## Commits & PRs
 
 The repository allows squash merges only. GitHub merges each PR into `main` as one commit. The PR title becomes the commit's subject, and the PR body becomes its message.
