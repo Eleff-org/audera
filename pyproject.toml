@@ -20,7 +20,7 @@ dependencies = [
     "pydantic-settings==2.16.3",
     "netifaces==0.11.0",
     "nicegui==4.0.0",
-    "fastapi==0.165.0",
+    "fastapi==0.165.1",
     "python-dotenv==1.2.4",
     "httpx==0.28.1",
     "websockets==17.4",
