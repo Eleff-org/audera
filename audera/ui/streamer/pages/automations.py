@@ -37,8 +37,6 @@ EMPTY_MESSAGE = (
     'An automation plays a PlexAmp playlist on a group of players. Automations start manually or at a scheduled time.'
 )
 
-READ_FAILED = 'Audera could not read the automations'
-
 _PLAY_FOR = [15, 30, 45, 60, 90, 120, 180, 240]
 _FADES = {0: 'Off', 5: '5 min', 10: '10 min', 15: '15 min'}
 _PLEX_TIMEOUT = 300
@@ -106,18 +104,13 @@ def _build_blocked(page: 'Page', blocked: Blocked) -> None:
     """Renders the notice for a blocked state, with the button that opens the fix."""
     if blocked == 'plexamp-off':
         with components.callout.show(PLEXAMP_OFF_MESSAGE, 'warning'):
-            _notice_button('Go to Sources', '/?tab=Sources').mark('go-to-sources')
+            ui.button('Go to Sources', on_click=lambda: ui.navigate.to('/?tab=Sources')).props('dense').mark('go-to-sources')
     else:
         with components.callout.show(NO_PLEX_MESSAGE, 'warning'):
             button = ui.button('Connect Plex').props('dense').mark('connect-plex')
             link = ui.link("Didn't open? Click here to authorize with Plex", '#', new_tab=True).classes('text-sm mt-1')
             link.mark('connect-plex-link').set_visibility(False)
             button.on_click(lambda: _on_connect_plex(page, button, link))
-
-
-def _notice_button(text: str, url: str) -> ui.button:
-    """Returns a button under a notice's text, which opens `url`."""
-    return ui.button(text, on_click=lambda: ui.navigate.to(url)).props('dense')
 
 
 def _build_card(page: 'Page', a: Automation, players: dict[str, str], enabled: bool) -> None:
@@ -202,7 +195,7 @@ def _open_editor(page: 'Page', a: Automation | None) -> None:
     try:
         all_ = automations_dal.get_all()
     except StorageError as exc:
-        notify_failure(READ_FAILED, exc)
+        notify_failure('Audera could not read the automations', exc)
         return
     page._dialog_open = True
     others = [other for other in all_ if a is None or other.id != a.id]
