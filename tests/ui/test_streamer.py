@@ -3051,6 +3051,25 @@ async def test_automations_page_shows_a_notice_for_each_blocked_state(automation
     assert bool(_elements(user, marker='add-automation')) is (state == 'empty')
 
 
+@pytest.mark.parametrize('state', ['plexamp-off', 'no-token'])
+async def test_automations_page_shows_the_automations_disabled_in_a_blocked_state(automations_ready, user: User, state):
+    if state == 'plexamp-off':
+        _seed_sources('AirPlay')
+    else:
+        os.remove(os.path.join(plex_dal.PATH, plex_dal.FILE_NAME))
+    automations_dal.save(_wake_up(enabled=False))
+    automations_dal.save(_wake_up(id='wind', name='Wind down', starter='manual', days=[], start=None))
+    Page().load()
+    await user.open('/automations')
+    await user.should_see(marker='notice-warning')
+    await user.should_see('Mon – Fri · 6:45 AM · 45 min')
+    for id in ('wake', 'wind'):
+        assert not _only(user, ui.switch, f'automation-toggle-{id}').enabled
+        assert not _enabled(user, f'automation-edit-{id}')
+    assert not _enabled(user, 'automation-start-wind')
+    assert _elements(user, marker='add-automation') == []
+
+
 async def test_automations_page_go_to_sources_opens_the_sources_tab(automations_ready, user: User):
     _seed_sources('AirPlay')
     Page().load()
