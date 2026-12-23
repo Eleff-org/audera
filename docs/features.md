@@ -4,6 +4,8 @@ The **Audera Streamer** hosts a local web app for managing devices (incl. latenc
 
 The toolbar at the bottom of the web app opens Players, Sources, Automations and Settings. Each item is an icon; touch and hold an item, or point to it, to see its name. On a wider screen, the toolbar floats in the center, above the bottom edge.
 
+To ask for a passcode before the web app opens, set a household passcode in Settings. Audera asks for it once every 12 hours in each browser.
+
 <table>
 <tr>
 <td align="center" width="50%" valign="top">

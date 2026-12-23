@@ -4,6 +4,7 @@ import asyncio
 import datetime
 import inspect
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -2893,6 +2894,11 @@ async def _set_passcode(user: User, digits: str, confirm: str | None = None, cur
     user.find(marker='save-passcode').click()
 
 
+def _remember(user: User) -> None:
+    """Gives the browser the cookie of the current passcode."""
+    user.http_client.cookies.set(components.passcode.COOKIE, household.browser_token())
+
+
 def _passcode_status(user: User) -> list[str]:
     return [label.text for label in _elements(user, kind=ui.label, marker='passcode-status')]
 
@@ -2909,14 +2915,19 @@ async def test_settings_tab_sets_the_household_passcode(audera_home, mock_snapse
     await user.should_see('Change')
 
 
+def _assert_masked_digits(field: ui.input) -> None:
+    """Asserts a text field that opens the number keypad, since Firefox on Android shows letters for a password field."""
+    assert (field.props['type'], field.props['inputmode']) == ('text', 'numeric')
+    assert 'audera-digits' in field.classes
+
+
 async def test_settings_tab_passcode_fields_open_the_number_keypad(audera_home, mock_snapserver_empty, user: User):
     Page().load()
     await user.open('/')
     user.find(marker='toolbar-settings').click()
     user.find(marker='set-passcode').click()
-    field = user.find(marker='new-passcode').elements.pop()
-    assert field.props['inputmode'] == 'numeric'
-    assert field.props['type'] == 'password'
+    for marker in ('new-passcode', 'confirm-passcode'):
+        _assert_masked_digits(_only(user, ui.input, marker))
 
 
 @pytest.mark.parametrize(
@@ -2938,6 +2949,7 @@ async def test_settings_tab_rejects_a_bad_new_passcode(audera_home, mock_snapser
 async def test_settings_tab_changes_the_passcode_only_after_the_current_one(audera_home, mock_snapserver_empty, user: User):
     Page().load()
     household.set_passcode('2580')
+    _remember(user)
     await user.open('/')
     user.find(marker='toolbar-settings').click()
     await user.should_see('Passcode set')
@@ -2972,6 +2984,7 @@ async def test_a_feature_change_keeps_a_passcode_reset_from_the_cli(
     _, env = audera_home_process
     Page().load()
     household.set_passcode('2580')
+    _remember(user)
     await user.open('/')
     user.find(marker='toolbar-settings').click()
     await user.should_see('Passcode set')
@@ -2984,6 +2997,111 @@ async def test_a_feature_change_keeps_a_passcode_reset_from_the_cli(
         user.find(kind=ui.toggle, content='Decibels').elements.pop().value = 'db'
     await _settled(lambda: settings_dal.get().features['volume'] == 'db')
     assert not household.has_passcode()
+
+
+@pytest.fixture
+def cookies_set(monkeypatch) -> list[str]:
+    """Each cookie that the web app sets. The simulated browser keeps the cookie, as a real one does."""
+    found: list[str] = []
+    simulate = User._simulate_javascript
+
+    def _simulate_javascript(self: User, code: str) -> None:
+        if match := re.fullmatch(r'document\.cookie = "(([^=]+)=([^;]+);.*)"', code):
+            found.append(match[1])
+            self.http_client.cookies.set(match[2], match[3])
+        simulate(self, code)
+
+    monkeypatch.setattr(User, '_simulate_javascript', _simulate_javascript)
+    return found
+
+
+_ROUTES = [
+    pytest.param('/', 'Reference balance', id='index'),
+    pytest.param('/automations', '+ Add automation', id='automations'),
+    pytest.param('/player/abc123/dsp', 'Pre-amp (dB)', id='dsp'),
+]
+
+
+@pytest.mark.parametrize(('path', 'text'), _ROUTES)
+@pytest.mark.parametrize('browser', ['no-passcode', 'no-cookie', 'right-cookie', 'old-cookie'])
+async def test_each_page_opens_only_to_a_browser_with_the_passcode(
+    automations_ready, mock_camilladsp_dsp, user: User, path, text, browser
+):
+    Page().load()
+    if browser == 'old-cookie':
+        household.set_passcode('1111')
+        _remember(user)
+    if browser != 'no-passcode':
+        household.set_passcode('2580')
+    if browser == 'right-cookie':
+        _remember(user)
+
+    await user.open(path)
+    if browser in ('no-passcode', 'right-cookie'):
+        await user.should_see(text)
+        await user.should_not_see(marker='passcode-open')
+        return
+    await user.should_see('Enter the household passcode')
+    await user.should_not_see(text)
+    await user.should_not_see('Living Room')
+    assert user.client not in [client for client, _ in streamer.connected_pages()]
+    _assert_masked_digits(_only(user, ui.input, 'passcode'))
+
+
+def _submit_passcode(user: User, digits: str, how: str) -> None:
+    """Types the digits on the passcode page, then presses Enter or taps Open."""
+    field = user.find(marker='passcode').type(digits)
+    if how == 'enter':
+        field.trigger('keydown.enter')
+    else:
+        user.find(marker='passcode-open').click()
+
+
+@pytest.mark.parametrize('how', ['enter', 'open'])
+async def test_passcode_page_opens_the_same_page_for_12_hours(automations_ready, cookies_set, user: User, how):
+    Page().load()
+    household.set_passcode('2580')
+    await user.open('/automations')
+
+    _submit_passcode(user, '0000', how)
+    await user.should_see('The passcode is not correct.')
+    assert _only(user, ui.input, 'passcode').value == ''
+    assert cookies_set == []
+
+    _submit_passcode(user, '2580', how)
+    await user.should_see(marker='add-automation')
+    assert cookies_set == [
+        f'{components.passcode.COOKIE}={household.browser_token()}; Max-Age=43200; Path=/; SameSite=Lax',
+    ]
+
+
+async def test_passcode_page_opens_after_a_reset(automations_ready, cookies_set, user: User):
+    Page().load()
+    household.set_passcode('2580')
+    await user.open('/')
+    household.reset_passcode()
+    _submit_passcode(user, '', 'open')
+    await user.should_see(marker='toolbar-players')
+
+
+async def test_the_browser_that_sets_the_passcode_stays_open_and_live(
+    audera_home, mock_snapserver_empty, monkeypatch, cookies_set, user: User
+):
+    """After the save, this browser opens each page and still shows a change from another browser."""
+    monkeypatch.setattr(streamer, '_loop', asyncio.get_running_loop())
+    monkeypatch.setattr(settings_dal, '_observers', [streamer._on_settings_changed])
+    Page().load()
+    await user.open('/?tab=Settings')
+    await _set_passcode(user, '2580')
+    await user.should_see('Passcode set')
+
+    await asyncio.to_thread(household.reset_passcode)
+    await user.should_not_see('Passcode set')
+
+    await _set_passcode(user, '2580')
+    await _settled(lambda: len(cookies_set) == 2)
+    await user.open('/')
+    await user.should_see(marker='toolbar-players')
 
 
 _PLAYLISTS = [
@@ -3622,10 +3740,10 @@ async def test_toolbar_opens_each_destination_and_shows_the_active_item(automati
     assert (_panel(user), _active_items(user)) == ('Settings', ['settings'])
 
 
-async def test_settings_tab_has_no_automations_row_and_names_the_automations_item(automations_ready, user: User):
+async def test_settings_tab_has_no_automations_row(automations_ready, user: User):
     Page().load()
     await user.open('/?tab=Settings')
-    await user.should_see(f'Enter the household passcode to open {_shared.tab_name("Automations")}')
+    await user.should_see('When a passcode is set, Audera asks for it once every 12 hours in each browser.')
     assert _elements(user, marker='open-automations') == []
     assert _elements(user, marker='automations-status') == []
 

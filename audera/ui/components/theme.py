@@ -306,6 +306,7 @@ _PAGE_CSS = """
     border-bottom: 2px solid var(--ink);
   }
   .audera-passcode input { font-family: var(--font-mono); }
+  .audera-digits input { -webkit-text-security: disc; }
   .audera-error { color: var(--q-negative); font-size: 13px; text-align: center; min-height: 18px; }
 </style>
 """
@@ -326,6 +327,8 @@ MANIFEST = {
     ],
 }
 
+_LOADING_GAP = '22px'
+
 _INSTALL_HEAD = f"""
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/brand/icon-180.png">
@@ -338,11 +341,11 @@ _INSTALL_HEAD = f"""
   /* The loading screen: "Audera" on ink with a thin loading bar, until the page connects. */
   #audera-loading {{
     position: fixed; inset: 0; z-index: 9999; background: var(--ink); color: var(--paper);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: {_LOADING_GAP};
     transition: opacity var(--duration) var(--ease);
   }}
   #audera-loading.audera-loaded {{ opacity: 0; pointer-events: none; }}
-  #audera-loading .audera-loading-word {{
+  .audera-loading-word {{
     font: 300 italic 44px var(--font-display); font-variation-settings: 'opsz' 40, 'SOFT' 100, 'wght' 300;
   }}
   #audera-loading .audera-loading-bar {{
@@ -374,6 +377,47 @@ sessionStorage.setItem('audera-loaded', '1');
 """
 
 
+# The passcode page (components/passcode.py) continues the loading screen: "Audera" starts where the
+# loading screen shows it and moves up to 22% of the height, so that no phone keypad covers the button.
+# Added after _PAGE_CSS, whose paper background and ink buttons these rules replace.
+_PASSCODE_CSS = f"""
+<style>
+  body, .q-page {{ background: var(--ink) !important; }}
+  .audera-gate {{
+    position: fixed; left: 0; right: 0; top: 22%; color: var(--paper);
+    display: flex; flex-direction: column; align-items: center; gap: {_LOADING_GAP};
+    animation: audera-rise var(--duration) var(--ease);
+  }}
+  /* 39px is half the height of the loading screen's word, gap and bar. */
+  @keyframes audera-rise {{ from {{ top: calc(50% - 39px); }} }}
+  /* The page takes the place of the loading screen at once, so that "Audera" does not show twice. */
+  body:has(.audera-gate) #audera-loading {{ display: none; }}
+  /* The form's red after a wrong passcode reaches the message and the line through currentColor. */
+  .audera-gate-form {{ width: 280px; animation: audera-appear var(--duration) var(--ease); }}
+  @keyframes audera-appear {{ from {{ opacity: 0; }} }}
+  .audera-gate-form [role=status] {{
+    font-size: 14px; line-height: 20px; color: color-mix(in srgb, currentColor 72%, transparent);
+  }}
+  .audera-gate-form.text-red-500 [role=status] {{ color: inherit; font-weight: 500; }}
+  .audera-gate-entry {{
+    display: flex; align-items: center; height: 46px;
+    border-bottom: 2px solid color-mix(in srgb, currentColor 45%, transparent);
+  }}
+  .audera-gate-entry:focus-within, .text-red-500 .audera-gate-entry {{ border-bottom-color: currentColor; }}
+  .audera-gate-entry .audera-digits {{ flex: 1; min-width: 0; }}
+  .audera-gate-entry input {{
+    font: 22px var(--font-mono); letter-spacing: .35em; color: var(--paper); caret-color: var(--paper);
+  }}
+  @layer quasar {{
+    .audera-gate-entry .q-btn.q-btn--flat {{
+      color: var(--paper) !important; font-size: 15px; height: 46px; padding: 0 0 0 16px;
+    }}
+  }}
+  @media (prefers-reduced-motion: reduce) {{ .audera-gate, .audera-gate-form {{ animation: none; }} }}
+</style>
+"""
+
+
 def apply_install() -> None:
     """Serves the web app manifest at ``/manifest.webmanifest``. Call once from the streamer's ``run()``."""
 
@@ -400,3 +444,9 @@ def apply_page() -> None:
     Call once per page render, after the header.
     """
     ui.add_head_html(_PAGE_CSS)
+
+
+def apply_passcode_page() -> None:
+    """Injects the brand CSS and the passcode page's ink styles into the current page, which has no header."""
+    apply_page()
+    ui.add_head_html(_PASSCODE_CSS)

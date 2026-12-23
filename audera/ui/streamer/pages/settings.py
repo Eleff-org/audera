@@ -20,7 +20,6 @@ from audera.ui.streamer.pages._shared import (
     connected,
     notify_failure,
     status_dot,
-    tab_name,
 )
 
 if TYPE_CHECKING:
@@ -78,9 +77,9 @@ def build_settings_tab(page: 'Page') -> None:
 def _build_passcode_section(page: 'Page') -> None:
     """Renders the household passcode section: "Passcode set" on the left, Set or Change on the right."""
     ui.label('Household passcode').classes('text-lg font-medium mb-2')
-    ui.html(
-        f'Enter the household passcode to open {tab_name("Automations")} or to change a player while an automation is playing.'
-    ).classes('text-sm text-gray-500 mb-2')
+    ui.label('When a passcode is set, Audera asks for it once every 12 hours in each browser.').classes(
+        'text-sm text-gray-500 mb-2'
+    )
     is_set = household.has_passcode()
     with ui.row().classes('mb-4 w-full items-center justify-between h-9'):
         with ui.row().classes('gap-1 items-center').mark('passcode-status'):
@@ -123,8 +122,11 @@ def open_passcode_dialog(page: 'Page', is_set: bool) -> None:
             except CommandError as exc:
                 notify_failure('Could not save the household passcode', exc)
                 return
+            components.passcode.remember()  # this browser stays open
             ui.notify('Saved the household passcode.', type='positive', position='top-right')
+            # The refresh deletes the dialog before its 'hide' event arrives, so clear the hold here.
             dialog.close()
+            close_dialog(page)
             page._build_settings_tab.refresh()
 
         with ui.row().classes('justify-end items-center w-full gap-[18px] mt-[18px]'):

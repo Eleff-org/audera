@@ -1,13 +1,18 @@
-"""The household passcode: the digits that Audera asks for before a change to an automation or a player in use.
+"""The household passcode: the digits that Audera asks for before the web app opens.
+
+The passcode is optional, and off by default. When a passcode is set, Audera asks for it when a
+browser opens a page of the web app, and then not again in that browser for 12 hours. Nothing
+inside the web app asks again, except a change to the passcode itself.
 
 The passcode is a lock against changes by accident, not security. Audera has no accounts, so the
 passcode takes the place of roles. Anyone on the network can still move a player through
 Snapserver's JSON-RPC port, or edit `~/.audera` over SSH. A four-digit passcode has 10,000 values,
 and the web app does not limit the number of tries; this is acceptable for a lock against accidents.
 
-Audera asks for the passcode once on a page: to open the Automations page, or to change a player
-in use on the Players tab (which also lets the Sources tab turn off PlexAmp). Nothing else on that
-page asks again until the page reloads, and the unlock changes no player.
+The browser keeps `browser_token` in a cookie (`audera.ui.components.passcode.remember`), and each
+page compares the cookie with `is_open_to`. The token comes from the stored hash, so Audera stores
+nothing for each browser, a new passcode ends every old cookie, and a restart ends none. The token
+is an HMAC, so that no browser holds a part of the hash.
 
 Audera stores a salted scrypt hash in `Settings.passcode_hash` (`salt:digest` in hex), never the
 digits, and compares hashes with `hmac.compare_digest`. `check_passcode` is the one passcode rule.
@@ -40,6 +45,16 @@ def check_passcode(digits: str) -> bool:
         return False
     salt, digest = (bytes.fromhex(part) for part in settings_dal.get().passcode_hash.split(':'))
     return hmac.compare_digest(digest, _hash(digits, salt))
+
+
+def browser_token() -> str:
+    """Returns the cookie value of a browser that entered the passcode. A new passcode changes the value."""
+    return hmac.new(settings_dal.get().passcode_hash.encode(), b'browser', 'sha256').hexdigest()
+
+
+def is_open_to(token: str) -> bool:
+    """Returns `True` when no passcode is set, or when `token` comes from the current passcode."""
+    return not has_passcode() or hmac.compare_digest(token.encode(), browser_token().encode())
 
 
 def set_passcode(digits: str) -> None:

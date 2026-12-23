@@ -3,6 +3,7 @@
 from dotenv import load_dotenv
 from nicegui import Client, app, context, ui
 
+from audera.domains import household
 from audera.ui import components
 from audera.ui.streamer.pages import automations, dsp, index, players, settings, sources
 from audera.ui.streamer.pages._clients import _load_settings
@@ -94,30 +95,37 @@ def current() -> Page:
     return app.storage.client['page']
 
 
-def _open_page() -> Page:
-    """Returns the calling client's new `Page`, registered for updates and published for `current()`."""
+def _open_page() -> Page | None:
+    """Returns the calling client's new `Page`, registered for updates and published for `current()`.
+
+    Renders the passcode page and returns `None` when the browser must enter the household passcode, so
+    that the browser receives no player data and no updates.
+    """
+    components.theme.install_page()
+    if not household.is_open_to(context.client.request.cookies.get(components.passcode.COOKIE, '')):
+        components.passcode.page()
+        return None
     page = Page()
     app.storage.client['page'] = page
     client = context.client
     _registry[client.id] = page
     client.on_disconnect(lambda: _registry.pop(client.id, None))
-    components.theme.install_page()
     return page
 
 
 async def _index(tab: str = 'Players') -> None:
     """The `/` route. `?tab=Settings` opens a tab."""
-    page = _open_page()
-    await page.index(tab)
+    if page := _open_page():
+        await page.index(tab)
 
 
 async def _dsp(player_id: str) -> None:
     """The `/player/{player_id}/dsp` route."""
-    page = _open_page()
-    await page.dsp(player_id)
+    if page := _open_page():
+        await page.dsp(player_id)
 
 
 async def _automations() -> None:
     """The `/automations` route."""
-    page = _open_page()
-    await page.automations()
+    if page := _open_page():
+        await page.automations()

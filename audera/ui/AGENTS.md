@@ -24,7 +24,8 @@ The toolbar at the bottom (`_shared.toolbar`) opens Players, Sources, Automation
 - Notify with `ui.notify(msg, position='top-right', type='positive'|'negative'|'warning')`.
 - Show an empty or blocked state of a page with `components.callout.show(html, kind)`: `warning` for a state that asks the user to act, `info` otherwise.
 - Write each button label in sentence case. `components/theme.py` shows a button label as written.
-- Make a field for digits with `components.passcode.field(label)`, which sets `inputmode=numeric`, so a phone opens its number keypad.
+- Make a passcode field with `components.passcode.field(label)`, a masked text field that opens the number keypad on a phone.
+- Open each streamer route's `Page` with `_open_page()`, which shows the passcode page to a browser that must enter the household passcode.
 - Keep every control enabled on a player in use. The automation chip (`players._build_automation_chip`) is a label.
 - Show a status with `_shared.status_dot`: green for playing, gray for idle and red for not running, with the word as the tooltip and the `aria-label`. Show no dot for a disabled item, and keep text for a state that asks the user to act.
 
