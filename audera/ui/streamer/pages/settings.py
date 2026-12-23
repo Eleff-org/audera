@@ -75,7 +75,7 @@ def build_settings_tab(page: 'Page') -> None:
 
 
 def _build_passcode_section(page: 'Page') -> None:
-    """Renders the household passcode section: "Passcode set" on the left, Set or Change on the right."""
+    """Renders the household passcode section: "Passcode set" on the left, Set or Turn off and Change on the right."""
     ui.label('Household passcode').classes('text-lg font-medium mb-2')
     ui.label('When a passcode is set, Audera asks for it once every 12 hours in each browser.').classes(
         'text-sm text-gray-500 mb-2'
@@ -86,7 +86,30 @@ def _build_passcode_section(page: 'Page') -> None:
             if is_set:
                 status_dot('Passcode set', 'green')
                 ui.label('Passcode set').classes('text-sm text-gray-500')
-        ui.button('Change' if is_set else 'Set', on_click=lambda: open_passcode_dialog(page, is_set)).mark('set-passcode')
+        with ui.row().classes('gap-2'):
+            if is_set:
+                ui.button('Turn off', on_click=lambda: _on_turn_off_passcode(page)).mark('turn-off-passcode')
+            ui.button('Change' if is_set else 'Set', on_click=lambda: open_passcode_dialog(page, is_set)).mark('set-passcode')
+
+
+async def _on_turn_off_passcode(page: 'Page') -> None:
+    """Removes the household passcode after the user enters it."""
+    page._dialog_open = True
+    try:
+        if not await components.passcode.ask(
+            'Turn off the household passcode',
+            'Audera stops asking for a passcode in every browser. Enter the current passcode.',
+            'Turn off',
+        ):
+            return
+        await commands.get().submit(household.reset_passcode)
+        ui.notify('Turned off the household passcode.', type='positive', position='top-right')
+    except CommandError as exc:
+        notify_failure('Could not turn off the household passcode', exc)
+        return
+    finally:
+        close_dialog(page)
+    page._build_settings_tab.refresh()
 
 
 def open_passcode_dialog(page: 'Page', is_set: bool) -> None:

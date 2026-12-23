@@ -3104,6 +3104,49 @@ async def test_the_browser_that_sets_the_passcode_stays_open_and_live(
     await user.should_see(marker='toolbar-players')
 
 
+async def test_settings_tab_turns_off_the_passcode_only_after_the_right_one(
+    audera_home, mock_snapserver_empty, monkeypatch, user: User
+):
+    """The dialog stays open through a change from another browser, and through a wrong passcode."""
+    monkeypatch.setattr(streamer, '_loop', asyncio.get_running_loop())
+    monkeypatch.setattr(settings_dal, '_observers', [streamer._on_settings_changed])
+    Page().load()
+    household.set_passcode('2580')
+    _remember(user)
+    await user.open('/?tab=Settings')
+    user.find(marker='turn-off-passcode').click()
+    await user.should_see('Turn off the household passcode')
+    _assert_masked_digits(_only(user, ui.input, 'passcode'))
+    page = next(page for client, page in streamer.connected_pages() if client is user.client)
+
+    await asyncio.to_thread(settings_dal.set_feature, 'volume', 'db')
+    await _settled(lambda: 'settings' in page._deferred_tabs)
+    assert 'settings' in page._deferred_tabs
+
+    user.find(marker='passcode').type('0000').trigger('keydown.enter')
+    await user.should_see('The passcode is not correct.')
+    assert household.check_passcode('2580')
+
+    user.find(marker='passcode').clear().type('2580')
+    user.find(marker='passcode-submit').click()
+    await user.should_see('Turned off the household passcode.')
+    await user.should_not_see('Passcode set')
+    await user.should_not_see(marker='turn-off-passcode')
+    assert not household.has_passcode()
+
+
+async def test_settings_tab_keeps_the_passcode_after_a_cancel(audera_home, mock_snapserver_empty, user: User):
+    Page().load()
+    household.set_passcode('2580')
+    _remember(user)
+    await user.open('/?tab=Settings')
+    user.find(marker='turn-off-passcode').click()
+    await user.should_see('Turn off the household passcode')
+    user.find(kind=ui.button, content='Cancel').click()
+    await user.should_not_see('Turn off the household passcode')
+    assert household.has_passcode()
+
+
 _PLAYLISTS = [
     Playlist(key='11', title='Morning Coffee', tracks=38, duration_ms=9_060_000),
     Playlist(key='12', title='Sleep', tracks=61, duration_ms=15_120_000),

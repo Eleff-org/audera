@@ -69,8 +69,8 @@ def error() -> ui.label:
     return ui.label().classes('w-full audera-error')
 
 
-async def ask(title: str, body: str = 'Enter the household passcode.', action: str = 'Unlock') -> bool:
-    """Asks for the household passcode, and returns `True` after the right passcode.
+async def ask(title: str, body: str, action: str) -> bool:
+    """Asks for the household passcode in a dialog with an `action` button, and returns `True` after the right passcode.
 
     Returns `False` when the user cancels. A wrong passcode shows `WRONG_PASSCODE` under the field
     and keeps the dialog open.
@@ -86,16 +86,16 @@ async def ask(title: str, body: str = 'Enter the household passcode.', action: s
         )
         wrong = error().mark('passcode-error')
 
-        async def _on_unlock() -> None:
+        async def _on_submit() -> None:
             if await asyncio.to_thread(household.check_passcode, digits.value or ''):
                 dialog.submit(True)
             else:
                 wrong.set_text(WRONG_PASSCODE)
 
-        digits.on('keydown.enter', _on_unlock)
+        digits.on('keydown.enter', _on_submit)
         with ui.row().classes('justify-end items-center w-full gap-[18px] mt-[18px]'):
             ui.button('Cancel', on_click=dialog.close).props('flat dense')
-            ui.button(action, on_click=_on_unlock).props('dense').mark('passcode-unlock')
+            ui.button(action, on_click=_on_submit).props('dense').mark('passcode-submit')
     result = await dialog
     dialog.delete()
     return result is True
