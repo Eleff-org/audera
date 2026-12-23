@@ -3125,7 +3125,7 @@ async def test_settings_tab_turns_off_the_passcode_only_after_the_right_one(
 
     user.find(marker='passcode').type('0000').trigger('keydown.enter')
     await user.should_see('The passcode is not correct.')
-    assert household.check_passcode('2580')
+    assert household.has_passcode()
 
     user.find(marker='passcode').clear().type('2580')
     user.find(marker='passcode-submit').click()
@@ -3133,6 +3133,60 @@ async def test_settings_tab_turns_off_the_passcode_only_after_the_right_one(
     await user.should_not_see('Passcode set')
     await user.should_not_see(marker='turn-off-passcode')
     assert not household.has_passcode()
+
+
+async def test_turn_off_dialog_accepts_the_entry_after_a_reset(audera_home, mock_snapserver_empty, user: User):
+    Page().load()
+    household.set_passcode('2580')
+    _remember(user)
+    await user.open('/?tab=Settings')
+    user.find(marker='turn-off-passcode').click()
+    await user.should_see('Turn off the household passcode')
+    household.reset_passcode()
+    user.find(marker='passcode').type('2580')
+    user.find(marker='passcode-submit').click()
+    await user.should_see('Turned off the household passcode.')
+    await user.should_not_see('Passcode set')
+
+
+async def test_change_dialog_accepts_the_entry_after_a_reset(audera_home, mock_snapserver_empty, user: User):
+    Page().load()
+    household.set_passcode('2580')
+    _remember(user)
+    await user.open('/?tab=Settings')
+    user.find(marker='set-passcode').click()
+    await user.should_see(marker='current-passcode')
+    household.reset_passcode()
+    user.find(marker='current-passcode').type('2580')
+    user.find(marker='new-passcode').type('1111')
+    user.find(marker='confirm-passcode').type('1111')
+    user.find(marker='save-passcode').click()
+    await user.should_see('Saved the household passcode.')
+    assert household.has_passcode()
+    assert household.check_passcode('1111')
+
+
+async def test_set_dialog_keeps_a_passcode_from_another_browser(audera_home, mock_snapserver_empty, monkeypatch, user: User):
+    """The dialog opened with no passcode set, so it has no field for the current passcode."""
+    monkeypatch.setattr(streamer, '_loop', asyncio.get_running_loop())
+    monkeypatch.setattr(settings_dal, '_observers', [streamer._on_settings_changed])
+    Page().load()
+    await user.open('/?tab=Settings')
+    user.find(marker='set-passcode').click()
+    await user.should_see(marker='new-passcode')
+    page = next(page for client, page in streamer.connected_pages() if client is user.client)
+
+    await asyncio.to_thread(household.set_passcode, '2580')
+    await _settled(lambda: 'settings' in page._deferred_tabs)
+    user.find(marker='new-passcode').type('1111')
+    user.find(marker='confirm-passcode').type('1111')
+    user.find(marker='save-passcode').click()
+    await user.should_see('A passcode is already set. Cancel, then select Change.')
+    assert household.check_passcode('2580')
+
+    user.find(kind=ui.dialog).trigger('hide')  # a real browser sends this after Cancel; the simulated one does not
+    await user.should_see('Passcode set')
+    assert _only(user, ui.button, 'set-passcode').text == 'Change'
 
 
 async def test_settings_tab_keeps_the_passcode_after_a_cancel(audera_home, mock_snapserver_empty, user: User):

@@ -40,9 +40,9 @@ def has_passcode() -> bool:
 
 
 def check_passcode(digits: str) -> bool:
-    """Returns `True` when `digits` match the household passcode. Always `False` when none is set."""
+    """Returns `True` when no passcode is set, or when `digits` match the household passcode."""
     if not has_passcode():
-        return False
+        return True
     salt, digest = (bytes.fromhex(part) for part in settings_dal.get().passcode_hash.split(':'))
     return hmac.compare_digest(digest, _hash(digits, salt))
 

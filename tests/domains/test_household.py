@@ -14,10 +14,10 @@ def settings_file(audera_home):
     settings_dal.create(Settings(plexamp_host='localhost', snapserver_host='localhost'))
 
 
-def test_no_passcode_matches_nothing(settings_file):
+def test_no_passcode_accepts_any_digits(settings_file):
     assert not household.has_passcode()
-    assert not household.check_passcode('')
-    assert not household.check_passcode('1234')
+    assert household.check_passcode('')
+    assert household.check_passcode('1234')
 
 
 def test_set_and_check(settings_file):

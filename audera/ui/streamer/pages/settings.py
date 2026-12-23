@@ -131,8 +131,12 @@ def open_passcode_dialog(page: 'Page', is_set: bool) -> None:
 
         async def _on_save() -> None:
             problem.set_text('')
-            if current is not None and not await asyncio.to_thread(household.check_passcode, current.value):
-                problem.set_text(components.passcode.WRONG_PASSCODE)
+            if not await asyncio.to_thread(household.check_passcode, '' if current is None else current.value):
+                problem.set_text(
+                    'A passcode is already set. Cancel, then select Change.'
+                    if current is None
+                    else components.passcode.WRONG_PASSCODE
+                )
                 return
             if new.value != confirm.value:
                 problem.set_text('The passcodes do not match.')

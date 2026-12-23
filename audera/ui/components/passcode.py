@@ -45,8 +45,7 @@ def page() -> None:
                 submit = ui.button('Open').props('flat').mark('passcode-open')
 
     async def _on_open() -> None:
-        is_open = not await asyncio.to_thread(household.has_passcode)
-        if is_open or await asyncio.to_thread(household.check_passcode, digits.value or ''):
+        if await asyncio.to_thread(household.check_passcode, digits.value or ''):
             remember()
             ui.navigate.reload()
             return
@@ -72,8 +71,8 @@ def error() -> ui.label:
 async def ask(title: str, body: str, action: str) -> bool:
     """Asks for the household passcode in a dialog with an `action` button, and returns `True` after the right passcode.
 
-    Returns `False` when the user cancels. A wrong passcode shows `WRONG_PASSCODE` under the field
-    and keeps the dialog open.
+    After a reset, any entry returns `True`. Returns `False` when the user cancels. A wrong passcode
+    shows `WRONG_PASSCODE` under the field and keeps the dialog open.
     """
     with ui.dialog() as dialog, ui.card().classes('w-96 gap-0'):
         ui.label(title).classes('text-lg font-medium mb-1')
