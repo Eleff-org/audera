@@ -5,10 +5,8 @@ from typing import TYPE_CHECKING
 from nicegui import ui
 
 import audera
-from audera.domains import household
 from audera.ui import components
 from audera.ui.streamer.pages._shared import toolbar
-from audera.ui.streamer.pages.settings import open_passcode_dialog
 
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
@@ -19,10 +17,8 @@ _SOURCES_TAB = 'Sources'
 _SETTINGS_TAB = 'Settings'
 
 
-async def render(page: 'Page', tab: str = _PLAYERS_TAB, passcode: str = '') -> None:
+async def render(page: 'Page', tab: str = _PLAYERS_TAB) -> None:
     """Renders the main dashboard page, on `tab` (a tab name, such as "Settings"), with the toolbar.
-
-    `passcode='set'` also opens the household passcode dialog, for the Automations page's "Set passcode".
 
     The Players tab reads from the broker cache, so no async I/O is needed for the initial build.
     The broker's dirty callback drives subsequent rebuilds.
@@ -53,5 +49,3 @@ async def render(page: 'Page', tab: str = _PLAYERS_TAB, passcode: str = '') -> N
         page._build_sources_tab.refresh()
 
     panels.on_value_change(_on_tab_change)
-    if passcode == 'set':
-        open_passcode_dialog(page, household.has_passcode())

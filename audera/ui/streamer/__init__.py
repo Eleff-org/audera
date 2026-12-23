@@ -76,8 +76,7 @@ def _on_sources_changed() -> None:
 
 
 def _on_settings_changed() -> None:
-    """Reload settings and refresh Players + Settings tabs and the Automations page on every
-    connected client, since the Automations page needs the household passcode."""
+    """Reload settings and refresh Players + Settings tabs on every connected client."""
     if _loop is None:
         return
     new_settings = _load_settings()
@@ -86,12 +85,11 @@ def _on_settings_changed() -> None:
         for client, page in connected_pages():
             page.settings = new_settings.model_copy(deep=True)
             if page._dialog_open:
-                page._deferred_tabs.update(('players', 'settings', 'automations'))
+                page._deferred_tabs.update(('players', 'settings'))
                 continue
             with client:
                 page._build_players_tab.refresh()
                 page._build_settings_tab.refresh()
-                page._build_automations_page.refresh()
 
     _loop.call_soon_threadsafe(_apply)
 

@@ -2994,9 +2994,8 @@ _PLAYLISTS = [
 
 @pytest.fixture
 def automations_ready(audera_home, mock_snapserver_two_players, monkeypatch):
-    """A Streamer with PlexAmp on, the passcode 2580, a Plex token, and a fake Plex server."""
+    """A Streamer with PlexAmp on, a Plex token, and a fake Plex server."""
     settings_dal.create(Settings(plexamp_host='localhost', snapserver_host='localhost'))
-    household.set_passcode('2580')
     _seed_sources('AirPlay', 'PlexAmp')
     plex_dal.save_token('account-token')
     server = PlexServer(name='Svartalfheim', uri='https://plex.example:32400', access_token='server-token')
@@ -3020,28 +3019,14 @@ def _wake_up(**update) -> Automation:
     return Automation.model_validate({**fields, **update})
 
 
-async def _unlock(user: User, digits: str = '2580') -> None:
-    await user.should_see(marker='passcode')
-    user.find(marker='passcode').type(digits)
-    user.find(marker='passcode-unlock').click()
-
-
 async def _open_automations(user: User) -> None:
-    """Opens the Automations page, and enters the household passcode that the page asks for."""
     await user.open('/automations')
-    await _unlock(user)
     await user.should_see(marker='add-automation')
 
 
 @pytest.mark.parametrize(
     ('state', 'message', 'kind'),
     [
-        pytest.param(
-            'no-passcode',
-            f'Set a household passcode in {_shared.tab_name("Settings")} to use automations.',
-            'warning',
-            id='no-passcode',
-        ),
         pytest.param(
             'plexamp-off', f'Turn on PlexAmp in {_shared.tab_name("Sources")} to use automations.', 'warning', id='plexamp-off'
         ),
@@ -3055,49 +3040,27 @@ async def _open_automations(user: User) -> None:
     ],
 )
 async def test_automations_page_shows_a_notice_for_each_blocked_state(automations_ready, user: User, state, message, kind):
-    if state == 'no-passcode':
-        household.reset_passcode()
-    elif state == 'plexamp-off':
+    if state == 'plexamp-off':
         _seed_sources('AirPlay')
     elif state == 'no-token':
         os.remove(os.path.join(plex_dal.PATH, plex_dal.FILE_NAME))
     Page().load()
     await user.open('/automations')
-    if state == 'empty':
-        await _unlock(user)
-        await user.should_see(message)
-        await user.should_see(marker='add-automation')
-        assert _elements(user, marker=f'notice-{kind}')
-        return
     await user.should_see(message)
     assert _elements(user, marker=f'notice-{kind}')
-    await user.should_not_see(marker='add-automation')
-    assert _elements(user, marker='passcode') == []  # a blocked state protects nothing
+    assert bool(_elements(user, marker='add-automation')) is (state == 'empty')
 
 
-@pytest.mark.parametrize(
-    ('state', 'button', 'tab'),
-    [
-        pytest.param('no-passcode', 'Set passcode', 'Settings', id='set-passcode'),
-        pytest.param('plexamp-off', 'Go to Sources', 'Sources', id='go-to-sources'),
-    ],
-)
-async def test_automations_page_callout_button_opens_the_fix(automations_ready, user: User, state, button, tab):
-    """ "Set passcode" opens the passcode dialog on the Settings tab, and "Go to Sources" opens the Sources tab."""
-    if state == 'no-passcode':
-        household.reset_passcode()
-    else:
-        _seed_sources('AirPlay')
+async def test_automations_page_go_to_sources_opens_the_sources_tab(automations_ready, user: User):
+    _seed_sources('AirPlay')
     Page().load()
     await user.open('/automations')
-    user.find(button).click()
-    await _settled(lambda: [p.value for p in _elements(user, kind=ui.tab_panels)] == [tab])
-    assert [p.value for p in _elements(user, kind=ui.tab_panels)] == [tab]
-    if state == 'no-passcode':
-        await user.should_see(marker='new-passcode')
+    user.find('Go to Sources').click()
+    await _settled(lambda: bool(_elements(user, kind=ui.tab_panels)))
+    assert _panel(user) == 'Sources'
 
 
-async def test_automations_page_connect_plex_keeps_the_token_and_asks_for_the_passcode(
+async def test_automations_page_connect_plex_keeps_the_token_and_shows_the_automations(
     automations_ready, monkeypatch, user: User
 ):
     os.remove(os.path.join(plex_dal.PATH, plex_dal.FILE_NAME))
@@ -3111,13 +3074,11 @@ async def test_automations_page_connect_plex_keeps_the_token_and_asks_for_the_pa
     await user.should_see(marker='connect-plex-link')
     assert _elements(user, marker='connect-plex-link')[0].props['href'] == clients_plex.auth_url('CODE')
     token[0] = 'new-token'
-    await user.should_see(marker='passcode', retries=50)
+    await user.should_see(marker='add-automation', retries=50)
     assert plex_dal.get_token() == 'new-token'
-    await _unlock(user)
-    await user.should_see(marker='add-automation')
 
 
-async def test_automations_page_adds_an_automation_behind_the_passcode(automations_ready, user: User):
+async def test_automations_page_adds_an_automation(automations_ready, user: User):
     Page().load()
     await _open_automations(user)
     user.find(marker='add-automation').click()
@@ -3170,47 +3131,6 @@ async def test_automations_page_shows_loading_playlists_during_the_plex_lookup(a
     user.find('Cancel').click()
     await user.should_see('Choose a playlist')
     assert calls == [1]
-
-
-async def test_automations_page_shows_the_automations_only_after_the_passcode(automations_ready, user: User):
-    """A wrong passcode shows an error, Cancel shows the locked notice, and Unlock asks again."""
-    automations_dal.save(_wake_up())
-    Page().load()
-    await user.open('/automations')
-    await _unlock(user, '0000')
-    await user.should_see('The passcode is not correct.')
-    assert _elements(user, marker='automation-wake') == []
-    user.find('Cancel').click()
-    await user.should_see('Enter the household passcode to see the automations.')
-    assert _elements(user, marker='notice-warning')
-    assert _elements(user, marker='automation-wake') == []
-    assert _elements(user, marker='add-automation') == []
-
-    user.find(marker='automations-unlock').click()
-    await _unlock(user)
-    await user.should_see(marker='automation-wake')
-    await user.should_not_see('Enter the household passcode to see the automations.')
-
-
-async def test_automations_page_asks_nothing_again_until_a_new_visit(automations_ready, user: User):
-    """After the passcode, a refresh from another browser, the switch, Edit and + Add automation ask for no passcode."""
-    automations_dal.save(_wake_up())
-    Page().load()
-    await _open_automations(user)
-    with user:
-        _page(user)._build_automations_page.refresh()
-    user.find(marker='automation-toggle-wake').click()
-    await _settled(lambda: automations_dal.get_all()[0].enabled is False)
-    user.find(marker='automation-edit-wake').click()
-    await user.should_see(marker='automation-name')
-    user.find('Cancel').click()
-    user.find(marker='add-automation').click()
-    await user.should_see(marker='automation-name')
-    assert _elements(user, marker='passcode') == []
-
-    await user.open('/automations')
-    await user.should_see(marker='passcode')
-    assert _elements(user, marker='automation-wake') == []
 
 
 async def test_automations_page_changes_an_automation(automations_ready, user: User):
@@ -3360,9 +3280,8 @@ async def test_an_open_automations_page_shows_plex_connected_from_another_browse
     Page().load()
     await user.open('/automations')
     await user.should_see(marker='connect-plex')
-    await _settled(lambda: _page(user)._dialog_open is False)  # the page has checked its blocked state
     await commands.get().submit(plex_dal.save_token, 'account-token')
-    await user.should_see(marker='automations-unlock')
+    await user.should_see(marker='add-automation')
 
 
 @pytest.mark.parametrize('action', ['automation-save', 'automation-delete'])
@@ -3398,7 +3317,6 @@ async def test_sources_tab_cancel_in_disable_plexamp_keeps_every_automation_on(
     await user.open('/')
     user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-PlexAmp').click()
-    await _unlock(user)
     await user.should_see('Disable PlexAmp')
     if choice == 'Cancel':
         user.find(choice).click()
@@ -3412,9 +3330,8 @@ async def test_sources_tab_cancel_in_disable_plexamp_keeps_every_automation_on(
     assert groups[0].stream_id == 'AirPlay'
 
 
-@pytest.mark.parametrize('digits', ['2580', None])
-async def test_sources_tab_turning_off_plexamp_asks_for_the_passcode_and_turns_off_every_automation(
-    automations_ready, mock_stream_status, stub_systemctl, snapserver_conf, user: User, digits
+async def test_sources_tab_turning_off_plexamp_turns_off_every_automation(
+    automations_ready, mock_stream_status, stub_systemctl, snapserver_conf, user: User
 ):
     automations_dal.save(_wake_up())
     automations_dal.save(_wake_up(id='sleep', name='Sleep', starter='manual', days=[], start=None))
@@ -3422,14 +3339,6 @@ async def test_sources_tab_turning_off_plexamp_asks_for_the_passcode_and_turns_o
     await user.open('/')
     user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-PlexAmp').click()
-    await user.should_see('Audera turns off all automations when PlexAmp turns off. Enter the household passcode.')
-    if digits is None:
-        user.find('Cancel').click()
-        await _settled(lambda: _elements(user, marker='passcode') == [])
-        assert all(a.enabled for a in automations_dal.get_all())
-        assert 'PlexAmp' in sources_dal.get_enabled()
-        return
-    await _unlock(user, digits)
     await _settled(lambda: 'PlexAmp' not in sources_dal.get_enabled())
     assert not any(a.enabled for a in automations_dal.get_all())
     assert 'PlexAmp' not in sources_dal.get_enabled()
@@ -3454,14 +3363,12 @@ async def test_automations_page_editor_shows_a_notice_when_audera_cannot_read_th
 async def test_sources_tab_turns_off_plexamp_when_audera_cannot_read_the_automations(
     automations_ready, mock_stream_status, stub_systemctl, snapserver_conf, user: User
 ):
-    """#112: Audera shows a notice, asks for the passcode, and then turns off PlexAmp."""
+    """#112: an automations file that Audera cannot read does not keep PlexAmp on."""
     _corrupt_automations()
     Page().load()
     await user.open('/')
     user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-PlexAmp').click()
-    await user.should_see('Audera could not read the automations')
-    await _unlock(user)
     await _settled(lambda: 'PlexAmp' not in sources_dal.get_enabled())
     assert 'PlexAmp' not in sources_dal.get_enabled()
 
@@ -3474,7 +3381,7 @@ def _playing(**update) -> Automation:
 
 
 async def test_automations_page_start_plays_a_manual_automation(automations_ready, monkeypatch, user: User):
-    """Start asks for no passcode, and the card then shows when the run ends."""
+    """The card shows when the run ends."""
     automations_dal.save(_wake_up(starter='manual', days=[], start=None))
 
     def _start(automation_id, now, snap, plexamp, plex):
@@ -3487,7 +3394,6 @@ async def test_automations_page_start_plays_a_manual_automation(automations_read
     user.find(marker='automation-start-wake').click()
     await user.should_see('Plays until 7:30 AM')
     await user.should_not_see(marker='automation-start-wake')
-    assert _elements(user, marker='passcode') == []
 
 
 async def test_automations_page_start_shows_the_notice_when_another_automation_plays(automations_ready, user: User):
@@ -3547,20 +3453,21 @@ def _enabled(user: User, marker: str) -> bool:
     return _only(user, ui.button, marker).enabled
 
 
-async def test_players_tab_by_stream_shows_the_automation_chip_and_disables_the_player_in_use(living_room_in_use, user: User):
+async def test_players_tab_by_stream_shows_the_automation_chip_and_keeps_the_player_in_use_enabled(
+    living_room_in_use, user: User
+):
     settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_STREAM)
     Page().load()
     await user.open('/')
     await user.should_see('Wake up until 7:30 AM')
     assert _elements(user, marker='stream-automation-PlexAmp')
     for control in ('player-dsp', 'player-settings', 'player-move'):
-        assert not _enabled(user, f'{control}-abc123')
-        assert _enabled(user, f'{control}-def456')
-    assert not _only(user, ui.slider, 'player-volume-abc123').enabled
+        assert _enabled(user, f'{control}-abc123')
+    assert _only(user, ui.slider, 'player-volume-abc123').enabled
 
 
 @pytest.mark.parametrize('selection', ['mute', features.FF_DISABLED_VS_MUTE])
-async def test_players_tab_disables_a_player_that_was_muted_on_plexamp_before_the_start(
+async def test_players_tab_shows_the_chip_on_a_player_that_was_muted_on_plexamp_before_the_start(
     automations_ready, mock_stream_status, monkeypatch, user: User, selection
 ):
     """Kitchen was muted on PlexAmp before Wake up started on Living Room. Kitchen is in use too."""
@@ -3571,7 +3478,7 @@ async def test_players_tab_disables_a_player_that_was_muted_on_plexamp_before_th
         Group(id='g2', name='', client_ids=['def456'], stream_id='PlexAmp'),
     ]
     _mock_groups(monkeypatch, clients, groups, stream_status=mock_stream_status)
-    _live(mock_stream_status, 'PlexAmp')
+    _live(mock_stream_status, 'AirPlay', 'PlexAmp')
     started = datetime.datetime.combine(datetime.date.today(), datetime.time(6, 45))
     automations_dal.save(
         _wake_up(run=Run(started_at=started, state='playing', previous_streams={'abc123': 'Spotify'}, silent_ids=['def456']))
@@ -3581,16 +3488,16 @@ async def test_players_tab_disables_a_player_that_was_muted_on_plexamp_before_th
     await user.open('/')
     await user.should_see(marker='player-automation-def456')
     for control in ('player-dsp', 'player-settings', 'player-stream'):
-        assert not _enabled(user, f'{control}-def456')
+        assert _enabled(user, f'{control}-def456')
 
 
-async def test_players_tab_by_player_keeps_the_stream_chip_disabled_beside_the_automation_chip(living_room_in_use, user: User):
+async def test_players_tab_by_player_shows_the_automation_chip_beside_the_stream_chip(living_room_in_use, user: User):
     settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
     Page().load()
     await user.open('/')
     await user.should_see(marker='player-automation-abc123')
-    assert not _enabled(user, 'player-stream-abc123')
-    assert _enabled(user, 'player-automation-abc123')
+    assert _enabled(user, 'player-stream-abc123')
+    assert _only(user, ui.label, 'player-automation-abc123').text == 'Wake up until 7:30 AM'
     assert _elements(user, marker='player-automation-def456') == []
 
 
@@ -3599,73 +3506,18 @@ async def test_players_tab_stream_and_automation_chips_are_round(living_room_in_
     Page().load()
     await user.open('/')
     await user.should_see(marker='player-automation-abc123')
-    for marker in ('player-stream-def456', 'player-automation-abc123'):
-        assert 'audera-chip' in _only(user, ui.button, marker).classes
+    assert 'audera-chip' in _only(user, ui.button, 'player-stream-def456').classes
+    assert 'rounded-full' in _only(user, ui.label, 'player-automation-abc123').classes
 
 
-async def test_players_tab_move_menu_greys_plexamp_in_use(living_room_in_use, user: User):
+async def test_players_tab_moves_a_player_to_plexamp_while_an_automation_plays(living_room_in_use, user: User):
     settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
     Page().load()
     await user.open('/')
     user.find(marker='player-stream-def456').click()
-    await user.should_see(marker='player-move-status-def456-PlexAmp')
-    assert _only(user, ui.label, 'player-move-status-def456-PlexAmp').text == 'in use by Wake up'
-    assert not _only(user, ui.menu_item, 'player-move-def456-PlexAmp').enabled
-
-
-def _record_snapserver_writes(monkeypatch) -> list[str]:
-    """Records each Snapserver write, and makes none."""
-    writes: list[str] = []
-    for name in ('set_group_stream', 'set_group_clients', 'set_client_volume'):
-        monkeypatch.setattr(SnapserverClient, name, lambda self, *args, name=name, **kwargs: writes.append(name))
-    return writes
-
-
-async def _unlock_with_the_chip(user: User, marker: str = 'player-automation-abc123') -> None:
-    user.find(marker=marker).click()
-    await user.should_see('Wake up plays until 7:30 AM. Enter the household passcode to change the players in use.')
-    await _unlock(user)
-    await user.should_not_see(marker='passcode')
-
-
-@pytest.mark.parametrize('digits', ['0000', '2580'])
-async def test_players_tab_automation_chip_unlocks_the_players_in_use_and_changes_no_player(
-    living_room_in_use, monkeypatch, user: User, digits
-):
-    writes = _record_snapserver_writes(monkeypatch)
-    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
-    Page().load()
-    await user.open('/')
-    user.find(marker='player-automation-abc123').click()
-    await user.should_see('Wake up plays until 7:30 AM. Enter the household passcode to change the players in use.')
-    await _unlock(user, digits)
-    if digits == '0000':
-        await user.should_see('The passcode is not correct.')
-        assert not _enabled(user, 'player-settings-abc123')
-        return
-    await user.should_not_see(marker='passcode')
-    for control in ('player-dsp', 'player-settings', 'player-stream'):
-        assert _enabled(user, f'{control}-abc123')
-    assert _only(user, ui.slider, 'player-volume-abc123').enabled
-    assert _elements(user, marker='player-automation-abc123')
-    assert (writes, _released()) == ([], [])
-
-    user.find(marker='player-settings-abc123').click()  # nothing asks again
-    await user.should_see('Snapcast Volume')
-    assert _elements(user, marker='passcode') == []
-
-
-async def test_sources_tab_turns_off_plexamp_with_no_passcode_after_the_chip_unlock(
-    living_room_in_use, stub_systemctl, snapserver_conf, user: User
-):
-    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
-    Page().load()
-    await user.open('/')
-    await _unlock_with_the_chip(user)
-    user.find(marker='toolbar-sources').click()
-    user.find(marker='source-toggle-PlexAmp').click()
-    await user.should_see('Disable PlexAmp')
-    assert _elements(user, marker='passcode') == []
+    user.find(marker='player-move-def456-PlexAmp').click()
+    await user.should_see('Kitchen moved to PlexAmp')
+    assert _released() == []
 
 
 @pytest.fixture
@@ -3699,7 +3551,6 @@ async def test_players_tab_a_move_takes_only_that_player_out_of_the_run(two_play
     settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
     Page().load()
     await user.open('/')
-    await _unlock_with_the_chip(user)
     user.find(marker='player-stream-abc123').click()
     user.find(marker='player-move-abc123-AirPlay').click()
     await _settled(lambda: _released() == ['abc123'])
@@ -3707,7 +3558,7 @@ async def test_players_tab_a_move_takes_only_that_player_out_of_the_run(two_play
     assert streams == {'abc123': 'AirPlay', 'def456': 'PlexAmp'}
 
 
-async def test_players_tab_the_switch_takes_an_unlocked_player_out_of_the_run(two_players_in_use, monkeypatch, user: User):
+async def test_players_tab_the_switch_takes_a_player_out_of_the_run(two_players_in_use, monkeypatch, user: User):
     mutes: dict[str, bool] = {}
     monkeypatch.setattr(
         SnapserverClient, 'set_client_volume', lambda self, client_id, percent, muted=False: mutes.update({client_id: muted})
@@ -3715,10 +3566,9 @@ async def test_players_tab_the_switch_takes_an_unlocked_player_out_of_the_run(tw
     settings_dal.set_feature(features.PLAYER_SELECTION_KEY, features.FF_DISABLED_VS_MUTE)
     Page().load()
     await user.open('/')
-    await _unlock_with_the_chip(user)
     user.find(marker='player-toggle-abc123').click()
-    await _settled(lambda: _released() == ['abc123'])
-    assert mutes == {'abc123': True}
+    await _settled(lambda: mutes == {'abc123': True})  # the mute comes after the release
+    assert (_released(), mutes) == (['abc123'], {'abc123': True})
     streams = {c: g.stream_id for g in two_players_in_use for c in g.client_ids}
     assert streams == {'abc123': 'PlexAmp', 'def456': 'PlexAmp'}
 
@@ -3746,7 +3596,7 @@ async def test_toolbar_opens_each_destination_and_shows_the_active_item(automati
     assert (button.props['icon'], button.props['aria-label']) == ('sym_o_automation', 'Automations')
 
     user.find(marker='toolbar-automations').click()
-    await user.should_see(marker='passcode')
+    await user.should_see(marker='add-automation')
     assert _active_items(user) == ['automations']
     user.find(marker='toolbar-settings').click()
     await _settled(lambda: bool(_elements(user, kind=ui.tab_panels)))
@@ -3759,17 +3609,6 @@ async def test_settings_tab_has_no_automations_row_and_names_the_automations_ite
     await user.should_see(f'Enter the household passcode to open {_shared.tab_name("Automations")}')
     assert _elements(user, marker='open-automations') == []
     assert _elements(user, marker='automations-status') == []
-
-
-async def test_toolbar_keeps_the_players_unlock(living_room_in_use, user: User):
-    """On /, the toolbar changes the panel in place, so the page stays unlocked."""
-    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
-    Page().load()
-    await user.open('/')
-    await _unlock_with_the_chip(user)
-    user.find(marker='toolbar-settings').click()
-    user.find(marker='toolbar-players').click()
-    assert _enabled(user, 'player-settings-abc123')
 
 
 async def test_automations_page_has_no_breadcrumb(automations_ready, user: User):

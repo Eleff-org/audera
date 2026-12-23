@@ -1,7 +1,6 @@
 """The Automations page, from the toolbar: add, change, delete, turn on and turn off automations.
 
-Audera asks for the household passcode once, when the page opens (see `audera.domains.household`).
-After that, nothing on the page asks again. Start plays a Manual automation; the switch stops a run.
+Start plays a Manual automation; the switch stops a run.
 """
 
 import asyncio
@@ -11,7 +10,6 @@ from typing import TYPE_CHECKING, Literal
 
 import httpx
 from nicegui import ui
-from nicegui.client import ClientConnectionTimeout
 from nicegui.events import ValueChangeEventArguments
 
 import audera
@@ -19,7 +17,7 @@ from audera.clients import plex
 from audera.dal import automations as automations_dal
 from audera.dal import plex as plex_dal
 from audera.dal import sources as sources_dal
-from audera.domains import automations, household
+from audera.domains import automations
 from audera.domains.automations import run, timeline
 from audera.domains.sources.catalog import PLEXAMP
 from audera.errors import CommandError, StorageError
@@ -28,28 +26,24 @@ from audera.models.plex import Playlist
 from audera.ui import components
 from audera.ui.streamer import broker, commands
 from audera.ui.streamer.pages._clients import _plexamp, _snapserver
-from audera.ui.streamer.pages._shared import close_dialog, notify_failure, tab_name, toolbar, unlock
+from audera.ui.streamer.pages._shared import close_dialog, notify_failure, tab_name, toolbar
 
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
 
-NO_PASSCODE_MESSAGE = f'Set a household passcode in {tab_name("Settings")} to use automations.'
 PLEXAMP_OFF_MESSAGE = f'Turn on PlexAmp in {tab_name("Sources")} to use automations.'
 NO_PLEX_MESSAGE = 'Connect Plex, so that Audera can show your playlists.'
-LOCKED_MESSAGE = 'Enter the household passcode to see the automations.'
 EMPTY_MESSAGE = (
     'An automation plays a PlexAmp playlist on a group of players. Automations start manually or at a scheduled time.'
 )
 
-SETTINGS_URL = '/?tab=Settings'
 READ_FAILED = 'Audera could not read the automations'
 
 _PLAY_FOR = [15, 30, 45, 60, 90, 120, 180, 240]
 _FADES = {0: 'Off', 5: '5 min', 10: '10 min', 15: '15 min'}
 _PLEX_TIMEOUT = 300
-_CONNECT_TIMEOUT = 30
 
-Blocked = Literal['no-passcode', 'plexamp-off', 'no-plex']
+Blocked = Literal['plexamp-off', 'no-plex']
 
 
 def days_label(days: list[Day]) -> str:
@@ -72,33 +66,15 @@ def _when_label(a: Automation) -> str:
 
 
 async def render(page: 'Page') -> None:
-    """Renders the Automations page: the page body and the toolbar, then asks for the household passcode.
-
-    NiceGUI sends the page only when this coroutine waits for the connection, so the dialog opens after
-    the connection. The body shows nothing while the dialog is open.
-    """
+    """Renders the Automations page: the page body and the toolbar."""
     components.header.render(audera.NAME.capitalize())
     with ui.column().classes('w-full gap-3'):
-        page._dialog_open = True  # the body shows nothing until the passcode dialog closes
         page._build_automations_page()  # type: ignore
     toolbar('Automations')
-    client = ui.context.client
-    try:
-        await client.connected(timeout=_CONNECT_TIMEOUT)
-    except ClientConnectionTimeout:
-        close_dialog(page)  # the page never connected, so no dialog opens; release the hold
-        return
-    if await asyncio.to_thread(_blocked_state) is not None:
-        close_dialog(page)  # the body already shows the blocked state, which ignores the hold
-        return
-    await unlock(page, 'Automations')
-    page._build_automations_page.refresh()
 
 
 def _blocked_state() -> Blocked | None:
-    """Returns why the page cannot show the automations yet, or `None`. The passcode protects nothing in a blocked state."""
-    if not household.has_passcode():
-        return 'no-passcode'
+    """Returns why the page cannot show the automations yet, or `None`."""
     if PLEXAMP not in sources_dal.get_enabled():
         return 'plexamp-off'
     if plex_dal.get_token() is None:
@@ -107,17 +83,11 @@ def _blocked_state() -> Blocked | None:
 
 
 def build(page: 'Page') -> None:
-    """Renders the page body: a notice for a blocked state, nothing or the locked notice before the passcode, or the cards."""
+    """Renders the page body: a notice for a blocked state, or the cards."""
     blocked = _blocked_state()
     if blocked is not None:
         _build_blocked(page, blocked)
         return
-    if not page._unlocked:
-        if not page._dialog_open:
-            with components.callout.show(LOCKED_MESSAGE, 'warning'):
-                ui.button('Unlock', on_click=lambda: _on_unlock(page)).props('dense').mark('automations-unlock')
-        return
-
     try:
         all_ = automations_dal.get_all()
     except CommandError as exc:
@@ -134,10 +104,7 @@ def build(page: 'Page') -> None:
 
 def _build_blocked(page: 'Page', blocked: Blocked) -> None:
     """Renders the notice for a blocked state, with the button that opens the fix."""
-    if blocked == 'no-passcode':
-        with components.callout.show(NO_PASSCODE_MESSAGE, 'warning'):
-            _notice_button('Set passcode', f'{SETTINGS_URL}&passcode=set').mark('set-passcode-link')
-    elif blocked == 'plexamp-off':
+    if blocked == 'plexamp-off':
         with components.callout.show(PLEXAMP_OFF_MESSAGE, 'warning'):
             _notice_button('Go to Sources', '/?tab=Sources').mark('go-to-sources')
     else:
@@ -146,12 +113,6 @@ def _build_blocked(page: 'Page', blocked: Blocked) -> None:
             link = ui.link("Didn't open? Click here to authorize with Plex", '#', new_tab=True).classes('text-sm mt-1')
             link.mark('connect-plex-link').set_visibility(False)
             button.on_click(lambda: _on_connect_plex(page, button, link))
-
-
-async def _on_unlock(page: 'Page') -> None:
-    """Asks for the household passcode again, after the user canceled the first dialog."""
-    if await unlock(page, 'Automations'):
-        page._build_automations_page.refresh()
 
 
 def _notice_button(text: str, url: str) -> ui.button:
@@ -199,7 +160,7 @@ def _build_card(page: 'Page', a: Automation, players: dict[str, str]) -> None:
 
 
 async def _on_start(page: 'Page', a: Automation) -> None:
-    """Starts the Manual automation `a`, with no passcode, or shows why Audera cannot start it."""
+    """Starts the Manual automation `a`, or shows why Audera cannot start it."""
     plex_client = plex.PlexClient(await asyncio.to_thread(plex_dal.get_token) or '')
     clients = (_snapserver(page.settings), _plexamp(page.settings), plex_client)
     try:
@@ -518,7 +479,6 @@ async def _on_connect_plex(page: 'Page', button: ui.button, link: ui.link) -> No
             except CommandError as exc:
                 notify_failure('Could not save the Plex token', exc)
                 break
-            await unlock(page, 'Automations')  # the page shows the cards next, which the passcode protects
             page._build_automations_page.refresh()
             return
     if not button.is_deleted:

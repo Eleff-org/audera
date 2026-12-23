@@ -40,9 +40,6 @@ class Page:
         # Set while the PlexAmp claim flow is mid-OAuth. A Sources tab refresh deletes the flow's
         # elements and cancels its timers, so a source toggle raised during a claim is refused.
         self._claim_in_flight: bool = False
-        # Set after the right household passcode (`_shared.unlock`). Each route builds its own `Page`, so
-        # the tabs of `/` share one unlock and `/automations` has its own. A reload locks the page again.
-        self._unlocked: bool = False
 
     def load(self) -> None:
         """Registers page routes, each of which builds its own `Page`."""
@@ -56,9 +53,9 @@ class Page:
         ui.page('/player/{player_id}/dsp')(_dsp)
         ui.page('/automations')(_automations)
 
-    async def index(self, tab: str = 'Players', passcode: str = '') -> None:
+    async def index(self, tab: str = 'Players') -> None:
         """Renders the main dashboard page, on `tab`."""
-        await index.render(self, tab, passcode)
+        await index.render(self, tab)
 
     async def dsp(self, player_id: str) -> None:
         """Renders the full-page parametric-EQ editor for a single player."""
@@ -108,13 +105,10 @@ def _open_page() -> Page:
     return page
 
 
-async def _index(tab: str = 'Players', passcode: str = '') -> None:
-    """The `/` route.
-
-    `?tab=Settings` opens a tab, and `&passcode=set` also opens the household passcode dialog.
-    """
+async def _index(tab: str = 'Players') -> None:
+    """The `/` route. `?tab=Settings` opens a tab."""
     page = _open_page()
-    await page.index(tab, passcode)
+    await page.index(tab)
 
 
 async def _dsp(player_id: str) -> None:
