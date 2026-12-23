@@ -1,6 +1,7 @@
 """Integration tests for the streamer dashboard UI."""
 
 import asyncio
+import contextlib
 import datetime
 import inspect
 import os
@@ -10,11 +11,11 @@ import sys
 import threading
 import time
 from types import SimpleNamespace
-from typing import Callable, TypeVar, cast
+from typing import AsyncGenerator, Callable, TypeVar, cast
 
 import httpx
 import pytest
-from nicegui import core, ui
+from nicegui import background_tasks, core, ui
 from nicegui.client import Client
 from nicegui.testing import User
 
@@ -2884,6 +2885,13 @@ async def test_dsp_band_editor_dialog_add_band_opens_modal(
     await user.should_see('Edit band')  # the new band's editor auto-opens as a modal
 
 
+@pytest.fixture
+async def live_settings(monkeypatch):
+    """Each settings save refreshes every open page, as in the real app."""
+    monkeypatch.setattr(streamer, '_loop', asyncio.get_running_loop())
+    monkeypatch.setattr(settings_dal, '_observers', [streamer._on_settings_changed])
+
+
 async def _set_passcode(user: User, digits: str, confirm: str | None = None, current: str | None = None) -> None:
     """Opens the passcode dialog on the Settings tab, fills it and clicks Save."""
     user.find(marker='set-passcode').click()
@@ -2899,11 +2907,7 @@ def _remember(user: User) -> None:
     user.http_client.cookies.set(components.passcode.COOKIE, household.browser_token(settings_dal.get().passcode_hash))
 
 
-def _passcode_status(user: User) -> list[str]:
-    return [label.text for label in _elements(user, kind=ui.label, marker='passcode-status')]
-
-
-async def test_settings_tab_sets_the_household_passcode(audera_home, mock_snapserver_empty, user: User):
+async def test_settings_tab_sets_the_household_passcode(audera_home, mock_snapserver_empty, live_settings, user: User):
     Page().load()
     await user.open('/')
     user.find(marker='toolbar-settings').click()
@@ -2964,10 +2968,8 @@ async def test_settings_tab_changes_the_passcode_only_after_the_current_one(aude
     assert household.check_passcode('1111')
 
 
-async def test_a_new_passcode_shows_on_every_connected_page(audera_home, mock_snapserver_empty, monkeypatch, create_user):
+async def test_a_new_passcode_shows_on_every_connected_page(audera_home, mock_snapserver_empty, live_settings, create_user):
     """Each browser sees "Passcode set" after another browser saves the passcode (ADR 005 §10)."""
-    monkeypatch.setattr(streamer, '_loop', asyncio.get_running_loop())
-    monkeypatch.setattr(settings_dal, '_observers', [streamer._on_settings_changed])
     Page().load()
     first, second = create_user(), create_user()
     await first.open('/')
@@ -3106,11 +3108,9 @@ async def test_passcode_page_stays_after_a_change_during_the_check(automations_r
 
 
 async def test_the_browser_that_sets_the_passcode_stays_open_and_live(
-    audera_home, mock_snapserver_empty, monkeypatch, cookies_set, user: User
+    audera_home, mock_snapserver_empty, live_settings, cookies_set, user: User
 ):
     """After the save, this browser opens each page and still shows a change from another browser."""
-    monkeypatch.setattr(streamer, '_loop', asyncio.get_running_loop())
-    monkeypatch.setattr(settings_dal, '_observers', [streamer._on_settings_changed])
     Page().load()
     await user.open('/?tab=Settings')
     await _set_passcode(user, '2580')
@@ -3126,11 +3126,9 @@ async def test_the_browser_that_sets_the_passcode_stays_open_and_live(
 
 
 async def test_settings_tab_turns_off_the_passcode_only_after_the_right_one(
-    audera_home, mock_snapserver_empty, monkeypatch, user: User
+    audera_home, mock_snapserver_empty, live_settings, user: User
 ):
     """The dialog stays open through a change from another browser, and through a wrong passcode."""
-    monkeypatch.setattr(streamer, '_loop', asyncio.get_running_loop())
-    monkeypatch.setattr(settings_dal, '_observers', [streamer._on_settings_changed])
     Page().load()
     household.set_passcode('2580')
     _remember(user)
@@ -3156,7 +3154,7 @@ async def test_settings_tab_turns_off_the_passcode_only_after_the_right_one(
     assert not household.has_passcode()
 
 
-async def test_turn_off_dialog_accepts_the_entry_after_a_reset(audera_home, mock_snapserver_empty, user: User):
+async def test_turn_off_dialog_accepts_the_entry_after_a_reset(audera_home, mock_snapserver_empty, live_settings, user: User):
     Page().load()
     household.set_passcode('2580')
     _remember(user)
@@ -3187,10 +3185,8 @@ async def test_change_dialog_accepts_the_entry_after_a_reset(audera_home, mock_s
     assert household.check_passcode('1111')
 
 
-async def test_set_dialog_keeps_a_passcode_from_another_browser(audera_home, mock_snapserver_empty, monkeypatch, user: User):
+async def test_set_dialog_keeps_a_passcode_from_another_browser(audera_home, mock_snapserver_empty, live_settings, user: User):
     """The dialog opened with no passcode set, so it has no field for the current passcode."""
-    monkeypatch.setattr(streamer, '_loop', asyncio.get_running_loop())
-    monkeypatch.setattr(settings_dal, '_observers', [streamer._on_settings_changed])
     Page().load()
     await user.open('/?tab=Settings')
     user.find(marker='set-passcode').click()
@@ -3205,7 +3201,7 @@ async def test_set_dialog_keeps_a_passcode_from_another_browser(audera_home, moc
     await user.should_see('A passcode is already set. Cancel, then select Change.')
     assert household.check_passcode('2580')
 
-    user.find(kind=ui.dialog).trigger('hide')  # a real browser sends this after Cancel; the simulated one does not
+    user.find(kind=ui.button, content='Cancel').click()
     await user.should_see('Passcode set')
     assert _only(user, ui.button, 'set-passcode').text == 'Change'
 
@@ -3232,45 +3228,36 @@ async def test_a_save_gives_the_browser_no_cookie_of_another_passcode(
 
 _NEW_PASSCODE = {'new-passcode': '1111', 'confirm-passcode': '1111'}
 
-
-@pytest.mark.parametrize(
-    ('before', 'button', 'entries', 'submit', 'error'),
+_PASSCODE_DIALOGS = pytest.mark.parametrize(
+    ('before', 'button', 'entries', 'submit'),
     [
-        pytest.param(
-            '2580', 'turn-off-passcode', {'passcode': '2580'}, 'passcode-submit', 'The passcode is not correct.', id='turn-off'
-        ),
-        pytest.param(
-            '2580',
-            'set-passcode',
-            {'current-passcode': '2580', **_NEW_PASSCODE},
-            'save-passcode',
-            'The passcode is not correct.',
-            id='change',
-        ),
-        pytest.param(
-            None,
-            'set-passcode',
-            _NEW_PASSCODE,
-            'save-passcode',
-            'A passcode is already set. Cancel, then select Change.',
-            id='set',
-        ),
+        pytest.param('2580', 'turn-off-passcode', {'passcode': '2580'}, 'passcode-submit', id='turn-off'),
+        pytest.param('2580', 'set-passcode', {'current-passcode': '2580', **_NEW_PASSCODE}, 'save-passcode', id='change'),
+        pytest.param(None, 'set-passcode', _NEW_PASSCODE, 'save-passcode', id='set'),
     ],
 )
-async def test_a_passcode_change_from_another_browser_stays_while_a_dialog_waits(
-    audera_home, mock_snapserver_empty, user: User, before, button, entries, submit, error
-):
-    """The other change lands after the user submits the dialog, and before the queue runs its command."""
+
+
+async def _fill_passcode_dialog(user: User, before: str | None, button: str, entries: dict[str, str]) -> None:
+    """Opens the Settings tab with `before` as the passcode, then opens a dialog with `button` and fills it."""
     Page().load()
     if before:
         household.set_passcode(before)
         _remember(user)
     await user.open('/?tab=Settings')
     user.find(marker=button).click()
-    await user.should_see(marker=submit)
+    await user.should_see(marker=next(iter(entries)))
     for marker, digits in entries.items():
         user.find(marker=marker).type(digits)
 
+
+def _open_dialogs(user: User) -> list[ui.dialog]:
+    return [dialog for dialog in _elements(user, kind=ui.dialog) if dialog.value]
+
+
+@contextlib.asynccontextmanager
+async def _busy_queue() -> AsyncGenerator[None]:
+    """Keeps the command queue busy, so that a command from the block runs after the block."""
     entered, release = threading.Event(), threading.Event()
 
     def _hold() -> None:
@@ -3279,16 +3266,122 @@ async def test_a_passcode_change_from_another_browser_stays_while_a_dialog_waits
 
     held = asyncio.create_task(commands.get().submit(_hold))
     await _settled(entered.is_set)
+    try:
+        yield
+    finally:
+        release.set()
+        await held
+
+
+async def _submit_to_busy_queue(user: User, submit: str) -> None:
+    """Clicks `submit`, and waits until its command is in the queue."""
     user.find(marker=submit).click()
     await _settled(lambda: not commands.get()._queue.empty())
-    household.reset_passcode()
-    household.set_passcode('9999')
-    release.set()
-    await held
+    assert not commands.get()._queue.empty()
 
-    await user.should_see(error)
+
+@_PASSCODE_DIALOGS
+async def test_a_passcode_dialog_closes_before_audera_makes_the_change(
+    audera_home, mock_snapserver_empty, live_settings, cookies_set, user: User, before, button, entries, submit
+):
+    """No Cancel shows while the command waits, and a notice tells the result."""
+    await _fill_passcode_dialog(user, before, button, entries)
+    async with _busy_queue():
+        await _submit_to_busy_queue(user, submit)
+        assert _open_dialogs(user) == []
+        assert user.notify.messages == []
+        assert household.has_passcode() == bool(before)
+
+    if button == 'turn-off-passcode':
+        await user.should_see('Turned off the household passcode.')
+        assert not household.has_passcode()
+        assert cookies_set == []
+        return
+    await user.should_see('Saved the household passcode.')
+    assert household.check_passcode('1111')
+    assert len(cookies_set) == 1
+    assert household.is_open_to(user.http_client.cookies[components.passcode.COOKIE])
+
+
+@_PASSCODE_DIALOGS
+async def test_a_cancel_during_the_passcode_check_changes_nothing(
+    audera_home, mock_snapserver_empty, live_settings, cookies_set, monkeypatch, user: User, before, button, entries, submit
+):
+    running = set(background_tasks.running_tasks)
+    await _fill_passcode_dialog(user, before, button, entries)
+    saved = settings_dal.get()
+    entered, release = threading.Event(), threading.Event()
+    check_passcode = household.check_passcode
+
+    def _check_passcode(digits: str) -> str | None:
+        entered.set()
+        release.wait(timeout=10)
+        return check_passcode(digits)
+
+    monkeypatch.setattr(household, 'check_passcode', _check_passcode)
+    user.find(marker=submit).click()
+    await _settled(entered.is_set)
+    assert entered.is_set()
+    handlers = background_tasks.running_tasks - running
+    user.find(kind=ui.button, content='Cancel').click()
+    release.set()
+    await asyncio.wait(handlers, timeout=5)
+
+    assert settings_dal.get() == saved
+    assert _open_dialogs(user) == []
+    assert user.notify.messages == []
+    assert cookies_set == []
+
+
+@_PASSCODE_DIALOGS
+async def test_a_passcode_change_from_another_browser_stays_while_the_command_waits(
+    audera_home, mock_snapserver_empty, live_settings, cookies_set, user: User, before, button, entries, submit
+):
+    """The other change lands after the dialog closes, and before the queue runs its command."""
+    await _fill_passcode_dialog(user, before, button, entries)
+    async with _busy_queue():
+        await _submit_to_busy_queue(user, submit)
+        household.reset_passcode()
+        household.set_passcode('9999')
+
+    await user.should_see('Another browser changed the passcode. Audera did not save your change.')
     assert household.has_passcode()
     assert household.check_passcode('9999')
+    assert cookies_set == []
+
+
+@_PASSCODE_DIALOGS
+async def test_a_second_dialog_stays_open_after_the_first_change(
+    audera_home, mock_snapserver_empty, live_settings, user: User, before, button, entries, submit
+):
+    """The user opens a dialog while the first command waits, and the tab shows the change after that dialog closes."""
+    await _fill_passcode_dialog(user, before, button, entries)
+    async with _busy_queue():
+        await _submit_to_busy_queue(user, submit)
+        user.find(marker='set-passcode').click()
+        assert len(_open_dialogs(user)) == 1
+
+    await _settled(lambda: bool(user.notify.messages) and 'settings' in _page(user)._deferred_tabs)
+    assert len(user.notify.messages) == 1
+    assert len(_open_dialogs(user)) == 1
+
+    _open_dialogs(user)[0].close()
+    if button == 'turn-off-passcode':
+        await user.should_not_see('Passcode set')
+    else:
+        await user.should_see('Passcode set')
+
+
+@_PASSCODE_DIALOGS
+async def test_a_passcode_dialog_tells_that_audera_cannot_read_the_settings(
+    audera_home, mock_snapserver_empty, user: User, before, button, entries, submit
+):
+    await _fill_passcode_dialog(user, before, button, entries)
+    with open(os.path.join(settings_dal.PATH, settings_dal.FILE_NAME), 'w') as f:
+        f.write('{')
+    user.find(marker=submit).click()
+    await user.should_see('Audera could not read the settings.')
+    assert len(_open_dialogs(user)) == 1
 
 
 async def test_turn_off_dialog_closes_when_the_save_fails(audera_home, mock_snapserver_empty, monkeypatch, user: User):

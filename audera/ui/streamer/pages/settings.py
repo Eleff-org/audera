@@ -26,6 +26,9 @@ if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
 
 
+_PASSCODE_CHANGED = 'Another browser changed the passcode. Audera did not save your change.'
+
+
 def _at_reference() -> bool:
     """Whether every connected player currently sits at its recorded reference volume.
 
@@ -93,23 +96,27 @@ def _build_passcode_section(page: 'Page') -> None:
 
 
 async def _on_turn_off_passcode(page: 'Page') -> None:
-    """Removes the household passcode after the user enters it."""
+    """Removes the household passcode after the user enters it. The dialog closes before Audera sends the command."""
+    client = ui.context.client  # the save refreshes the tab, which deletes the button that this runs in
     page._dialog_open = True
-    try:
-        if not await components.passcode.ask(
-            'Turn off the household passcode',
-            'Audera stops asking for a passcode in every browser. Enter the current passcode.',
-            'Turn off',
-            lambda digits: commands.get().submit(household.turn_off_passcode, digits),
-        ):
+    digits = await components.passcode.ask(
+        'Turn off the household passcode',
+        'Audera stops asking for a passcode in every browser. Enter the current passcode.',
+        'Turn off',
+    )
+    close_dialog(page)
+    if digits is None:
+        return
+    with client:
+        try:
+            turned_off = await commands.get().submit(household.turn_off_passcode, digits)
+        except CommandError as exc:
+            notify_failure('Could not turn off the household passcode', exc)
+            return
+        if not turned_off:
+            ui.notify(_PASSCODE_CHANGED, type='negative', position='top-right')
             return
         ui.notify('Turned off the household passcode.', type='positive', position='top-right')
-    except CommandError as exc:
-        notify_failure('Could not turn off the household passcode', exc)
-        return
-    finally:
-        close_dialog(page)
-    page._build_settings_tab.refresh()
 
 
 def open_passcode_dialog(page: 'Page', is_set: bool) -> None:
@@ -130,38 +137,49 @@ def open_passcode_dialog(page: 'Page', is_set: bool) -> None:
         problem = components.passcode.error().style('min-height: 0').mark('passcode-error')
 
         async def _on_save() -> None:
+            client = ui.context.client  # the save refreshes the tab, which deletes this dialog
             problem.set_text('')
-            if new.value != confirm.value:
+            digits, entered = new.value, '' if current is None else current.value
+            if digits != confirm.value:
                 problem.set_text('The passcodes do not match.')
                 return
-            try:
-                token = await commands.get().submit(household.set_passcode, new.value, '' if current is None else current.value)
-            except ValueError:
+            if not household.is_valid(digits):
                 problem.set_text('Enter 4 to 8 digits.')
                 return
-            except CommandError as exc:
-                notify_failure('Could not save the household passcode', exc)
+            try:
+                matches = await asyncio.to_thread(household.check_passcode, entered) is not None
+            except CommandError:
+                problem.set_text(components.passcode.READ_FAILED)
                 return
-            if token is None:
+            if not matches:
                 problem.set_text(
                     'A passcode is already set. Cancel, then select Change.'
                     if current is None
                     else components.passcode.WRONG_PASSCODE
                 )
                 return
-            components.passcode.remember(token)  # this browser stays open
-            ui.notify('Saved the household passcode.', type='positive', position='top-right')
-            # The refresh deletes the dialog before its 'hide' event arrives, so clear the hold here.
+            if not dialog.value:
+                return  # the user canceled during the check
             dialog.close()
-            close_dialog(page)
-            page._build_settings_tab.refresh()
+            with client:
+                try:
+                    token = await commands.get().submit(household.set_passcode, digits, entered)
+                except CommandError as exc:
+                    notify_failure('Could not save the household passcode', exc)
+                    return
+                if token is None:
+                    ui.notify(_PASSCODE_CHANGED, type='negative', position='top-right')
+                    return
+                components.passcode.remember(token)  # this browser stays open
+                ui.notify('Saved the household passcode.', type='positive', position='top-right')
 
         with ui.row().classes('justify-end items-center w-full gap-[18px] mt-[18px]'):
             ui.button('Cancel', on_click=dialog.close).props('flat dense')
             ui.button('Save', on_click=_on_save).props('dense').mark('save-passcode')
 
-    dialog.on('hide', lambda: close_dialog(page))
     dialog.open()
+    # Not on 'hide', which arrives after the close, when the user can have the next dialog open.
+    dialog.on_value_change(lambda: close_dialog(page))
 
 
 async def _on_feature_change(page: 'Page', key: str, value: str) -> None:

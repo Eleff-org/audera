@@ -44,6 +44,11 @@ def _stored_hash() -> str:
     return settings_dal.get().passcode_hash if settings_dal.exists() else ''
 
 
+def is_valid(digits: str) -> bool:
+    """Returns `True` when `digits` is 4 to 8 digits, as a passcode must be."""
+    return bool(_DIGITS.fullmatch(digits))
+
+
 def has_passcode() -> bool:
     """Returns `True` when a household passcode is set."""
     return bool(_stored_hash())
@@ -83,7 +88,7 @@ def set_passcode(digits: str, current: str = '') -> str | None:
     """
     if check_passcode(current) is None:
         return None
-    if not _DIGITS.fullmatch(digits):
+    if not is_valid(digits):
         raise ValueError('The passcode must have 4 to 8 digits.')
     salt = os.urandom(16)
     settings = settings_dal.get()

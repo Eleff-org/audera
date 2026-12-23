@@ -57,6 +57,7 @@ def test_a_wrong_passcode_changes_nothing(settings_file):
 
 @pytest.mark.parametrize('digits', ['123', '123456789', '12a4', '', '١٢٣٤', ' 1234'])
 def test_set_rejects_anything_but_4_to_8_digits(settings_file, digits):
+    assert not household.is_valid(digits)
     with pytest.raises(ValueError):
         household.set_passcode(digits)
     assert not household.has_passcode()
