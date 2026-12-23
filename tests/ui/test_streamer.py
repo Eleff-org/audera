@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import datetime
+import hashlib
 import inspect
 import os
 import re
@@ -2883,6 +2884,15 @@ async def test_dsp_band_editor_dialog_add_band_opens_modal(
     await user.open('/player/abc123/dsp')
     user.find(kind=ui.button, content='+ Add band').click()
     await user.should_see('Edit band')  # the new band's editor auto-opens as a modal
+
+
+@pytest.fixture(autouse=True)
+def _fast_hash(monkeypatch):
+    """Replaces scrypt, which is slow by design: on a busy machine, two hashes take longer than `should_see` waits.
+
+    `tests/domains/test_household.py` and `tests/cli/` use the real hash.
+    """
+    monkeypatch.setattr(household, '_hash', lambda digits, salt: hashlib.sha256(salt + digits.encode()).digest())
 
 
 @pytest.fixture
