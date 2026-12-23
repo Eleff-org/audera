@@ -97,37 +97,33 @@ def current() -> Page:
     return app.storage.client['page']
 
 
-async def _index(tab: str = 'Players', passcode: str = '') -> None:
-    """The `/` route. One `Page` per client, published for `current()`.
-
-    `?tab=Settings` opens a tab, and `&passcode=set` also opens the household passcode dialog.
-    """
+def _open_page() -> Page:
+    """Returns the calling client's new `Page`, registered for updates and published for `current()`."""
     page = Page()
     app.storage.client['page'] = page
     client = context.client
     _registry[client.id] = page
     client.on_disconnect(lambda: _registry.pop(client.id, None))
     components.theme.install_page()
+    return page
+
+
+async def _index(tab: str = 'Players', passcode: str = '') -> None:
+    """The `/` route.
+
+    `?tab=Settings` opens a tab, and `&passcode=set` also opens the household passcode dialog.
+    """
+    page = _open_page()
     await page.index(tab, passcode)
 
 
 async def _dsp(player_id: str) -> None:
-    """The `/player/{player_id}/dsp` route. One `Page` per client, published for `current()`."""
-    page = Page()
-    app.storage.client['page'] = page
-    client = context.client
-    _registry[client.id] = page
-    client.on_disconnect(lambda: _registry.pop(client.id, None))
-    components.theme.install_page()
+    """The `/player/{player_id}/dsp` route."""
+    page = _open_page()
     await page.dsp(player_id)
 
 
 async def _automations() -> None:
-    """The `/automations` route. One `Page` per client, published for `current()`."""
-    page = Page()
-    app.storage.client['page'] = page
-    client = context.client
-    _registry[client.id] = page
-    client.on_disconnect(lambda: _registry.pop(client.id, None))
-    components.theme.install_page()
+    """The `/automations` route."""
+    page = _open_page()
     await page.automations()
