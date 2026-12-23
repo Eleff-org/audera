@@ -1,10 +1,12 @@
 """The household passcode page, its fields and dialog, and the browser's cookie. See `audera.domains.household` for the rule."""
 
 import asyncio
+from typing import Awaitable, Callable
 
 from nicegui import ui
 
 from audera.domains import household
+from audera.errors import CommandError
 from audera.ui.components import theme
 
 WRONG_PASSCODE = 'The passcode is not correct.'
@@ -22,10 +24,10 @@ def _digits(label: str | None = None) -> ui.input:
     return ui.input(label).props('inputmode=numeric mask=######## autocomplete=off').classes('audera-digits')
 
 
-def remember() -> None:
-    """Opens the web app to the calling browser for 12 hours, until the household passcode changes."""
+def remember(token: str) -> None:
+    """Opens the web app to the calling browser for 12 hours, until the passcode that `token` comes from changes."""
     ui.run_javascript(
-        f'document.cookie = "{COOKIE}={household.browser_token()}; Max-Age={_MAX_AGE}; Path=/; SameSite=Lax"',
+        f'document.cookie = "{COOKIE}={token}; Max-Age={_MAX_AGE}; Path=/; SameSite=Lax"',
     )
 
 
@@ -45,8 +47,9 @@ def page() -> None:
                 submit = ui.button('Open').props('flat').mark('passcode-open')
 
     async def _on_open() -> None:
-        if await asyncio.to_thread(household.check_passcode, digits.value or ''):
-            remember()
+        token = await asyncio.to_thread(household.check_passcode, digits.value or '')
+        if token is not None:
+            remember(token)
             ui.navigate.reload()
             return
         message.set_text(WRONG_PASSCODE)
@@ -68,11 +71,15 @@ def error() -> ui.label:
     return ui.label().classes('w-full audera-error')
 
 
-async def ask(title: str, body: str, action: str) -> bool:
-    """Asks for the household passcode in a dialog with an `action` button, and returns `True` after the right passcode.
+async def ask(title: str, body: str, action: str, on_submit: Callable[[str], Awaitable[bool]]) -> bool:
+    """Asks for the household passcode in a dialog with an `action` button, and gives the digits to `on_submit`.
 
-    After a reset, any entry returns `True`. Returns `False` when the user cancels. A wrong passcode
-    shows `WRONG_PASSCODE` under the field and keeps the dialog open.
+    `on_submit` checks the digits and does the action in one step, and returns `False` for a wrong
+    passcode. The dialog then shows `WRONG_PASSCODE` under the field and stays open. Returns `True`
+    after the action, and `False` when the user cancels.
+
+    Raises:
+        CommandError: When `on_submit` raises it. The dialog closes first.
     """
     with ui.dialog() as dialog, ui.card().classes('w-96 gap-0'):
         ui.label(title).classes('text-lg font-medium mb-1')
@@ -86,10 +93,13 @@ async def ask(title: str, body: str, action: str) -> bool:
         wrong = error().mark('passcode-error')
 
         async def _on_submit() -> None:
-            if await asyncio.to_thread(household.check_passcode, digits.value or ''):
-                dialog.submit(True)
-            else:
-                wrong.set_text(WRONG_PASSCODE)
+            try:
+                if await on_submit(digits.value or ''):
+                    dialog.submit(True)
+                else:
+                    wrong.set_text(WRONG_PASSCODE)
+            except CommandError as exc:
+                dialog.submit(exc)
 
         digits.on('keydown.enter', _on_submit)
         with ui.row().classes('justify-end items-center w-full gap-[18px] mt-[18px]'):
@@ -97,4 +107,6 @@ async def ask(title: str, body: str, action: str) -> bool:
             ui.button(action, on_click=_on_submit).props('dense').mark('passcode-submit')
     result = await dialog
     dialog.delete()
+    if isinstance(result, CommandError):
+        raise result
     return result is True

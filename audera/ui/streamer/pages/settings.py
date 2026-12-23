@@ -100,9 +100,9 @@ async def _on_turn_off_passcode(page: 'Page') -> None:
             'Turn off the household passcode',
             'Audera stops asking for a passcode in every browser. Enter the current passcode.',
             'Turn off',
+            lambda digits: commands.get().submit(household.turn_off_passcode, digits),
         ):
             return
-        await commands.get().submit(household.reset_passcode)
         ui.notify('Turned off the household passcode.', type='positive', position='top-right')
     except CommandError as exc:
         notify_failure('Could not turn off the household passcode', exc)
@@ -131,25 +131,25 @@ def open_passcode_dialog(page: 'Page', is_set: bool) -> None:
 
         async def _on_save() -> None:
             problem.set_text('')
-            if not await asyncio.to_thread(household.check_passcode, '' if current is None else current.value):
-                problem.set_text(
-                    'A passcode is already set. Cancel, then select Change.'
-                    if current is None
-                    else components.passcode.WRONG_PASSCODE
-                )
-                return
             if new.value != confirm.value:
                 problem.set_text('The passcodes do not match.')
                 return
             try:
-                await commands.get().submit(household.set_passcode, new.value)
+                token = await commands.get().submit(household.set_passcode, new.value, '' if current is None else current.value)
             except ValueError:
                 problem.set_text('Enter 4 to 8 digits.')
                 return
             except CommandError as exc:
                 notify_failure('Could not save the household passcode', exc)
                 return
-            components.passcode.remember()  # this browser stays open
+            if token is None:
+                problem.set_text(
+                    'A passcode is already set. Cancel, then select Change.'
+                    if current is None
+                    else components.passcode.WRONG_PASSCODE
+                )
+                return
+            components.passcode.remember(token)  # this browser stays open
             ui.notify('Saved the household passcode.', type='positive', position='top-right')
             # The refresh deletes the dialog before its 'hide' event arrives, so clear the hold here.
             dialog.close()

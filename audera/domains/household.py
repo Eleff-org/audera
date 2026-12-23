@@ -16,6 +16,11 @@ is an HMAC, so that no browser holds a part of the hash.
 
 Audera stores a salted scrypt hash in `Settings.passcode_hash` (`salt:digest` in hex), never the
 digits, and compares hashes with `hmac.compare_digest`. `check_passcode` is the one passcode rule.
+
+Another browser can change the passcode at any moment, so `set_passcode` and `turn_off_passcode` check
+the passcode and act on it in one step. The web app sends both to the command queue, which runs one
+command at a time. A cookie value comes from the same hash that Audera checked or saved.
+
 The device owner removes a forgotten passcode with `audera streamer passcode reset`; the web app has
 no "forgot passcode" path, because a reset in the web app would open the lock to anyone.
 """
@@ -34,45 +39,69 @@ def _hash(digits: str, salt: bytes) -> bytes:
     return hashlib.scrypt(digits.encode(), salt=salt, n=2**14, r=8, p=1)
 
 
+def _stored_hash() -> str:
+    """Returns the stored passcode hash, or `''` when no passcode is set."""
+    return settings_dal.get().passcode_hash if settings_dal.exists() else ''
+
+
 def has_passcode() -> bool:
     """Returns `True` when a household passcode is set."""
-    return settings_dal.exists() and bool(settings_dal.get().passcode_hash)
+    return bool(_stored_hash())
 
 
-def check_passcode(digits: str) -> bool:
-    """Returns `True` when no passcode is set, or when `digits` match the household passcode."""
-    if not has_passcode():
-        return True
-    salt, digest = (bytes.fromhex(part) for part in settings_dal.get().passcode_hash.split(':'))
-    return hmac.compare_digest(digest, _hash(digits, salt))
+def check_passcode(digits: str) -> str | None:
+    """Returns the cookie value of the passcode that `digits` match, or `None` when they do not match.
+
+    Any digits match when no passcode is set.
+    """
+    stored = _stored_hash()
+    if stored:
+        salt, digest = (bytes.fromhex(part) for part in stored.split(':'))
+        if not hmac.compare_digest(digest, _hash(digits, salt)):
+            return None
+    return browser_token(stored)
 
 
-def browser_token() -> str:
+def browser_token(passcode_hash: str) -> str:
     """Returns the cookie value of a browser that entered the passcode. A new passcode changes the value."""
-    return hmac.new(settings_dal.get().passcode_hash.encode(), b'browser', 'sha256').hexdigest()
+    return hmac.new(passcode_hash.encode(), b'browser', 'sha256').hexdigest()
 
 
 def is_open_to(token: str) -> bool:
     """Returns `True` when no passcode is set, or when `token` comes from the current passcode."""
-    return not has_passcode() or hmac.compare_digest(token.encode(), browser_token().encode())
+    stored = _stored_hash()
+    return not stored or hmac.compare_digest(token.encode(), browser_token(stored).encode())
 
 
-def set_passcode(digits: str) -> None:
-    """Saves `digits` as the household passcode.
+def set_passcode(digits: str, current: str = '') -> str | None:
+    """Saves `digits` as the household passcode when `current` matches the old one, and returns the new cookie value.
+
+    Returns `None`, and saves nothing, when `current` does not match (see `check_passcode`).
 
     Raises:
         ValueError: When `digits` is not 4 to 8 digits.
     """
+    if check_passcode(current) is None:
+        return None
     if not _DIGITS.fullmatch(digits):
         raise ValueError('The passcode must have 4 to 8 digits.')
     salt = os.urandom(16)
     settings = settings_dal.get()
     settings.passcode_hash = f'{salt.hex()}:{_hash(digits, salt).hex()}'
     settings_dal.save(settings)
+    return browser_token(settings.passcode_hash)
+
+
+def turn_off_passcode(digits: str) -> bool:
+    """Removes the household passcode when `digits` match it, and returns `False` when they do not."""
+    if check_passcode(digits) is None:
+        return False
+    reset_passcode()
+    return True
 
 
 def reset_passcode() -> bool:
-    """Removes the household passcode, and returns `False` when none was set."""
+    """Removes the household passcode without a check, and returns `False` when none was set."""
     if not has_passcode():
         return False
     settings = settings_dal.get()
