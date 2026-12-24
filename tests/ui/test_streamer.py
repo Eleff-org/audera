@@ -1,19 +1,22 @@
 """Integration tests for the streamer dashboard UI."""
 
 import asyncio
+import contextlib
 import datetime
+import hashlib
 import inspect
 import os
+import re
 import subprocess
 import sys
 import threading
 import time
 from types import SimpleNamespace
-from typing import Callable, TypeVar, cast
+from typing import AsyncGenerator, Callable, TypeVar, cast
 
 import httpx
 import pytest
-from nicegui import core, ui
+from nicegui import background_tasks, core, ui
 from nicegui.client import Client
 from nicegui.testing import User
 
@@ -34,7 +37,7 @@ from audera.dal import volume as volume_dal
 from audera.domains import household
 from audera.domains.automations import run
 from audera.domains.sources import CATALOG, SourceDefinition, default_source
-from audera.errors import ServiceError, Unreachable
+from audera.errors import ServiceError, StorageError, Unreachable
 from audera.models.automation import Automation, Run
 from audera.models.balance import ReferenceBalance
 from audera.models.dsp import Band, DSPConfig, Preset
@@ -2883,6 +2886,22 @@ async def test_dsp_band_editor_dialog_add_band_opens_modal(
     await user.should_see('Edit band')  # the new band's editor auto-opens as a modal
 
 
+@pytest.fixture(autouse=True)
+def _fast_hash(monkeypatch):
+    """Replaces scrypt, which is slow by design: on a busy machine, two hashes take longer than `should_see` waits.
+
+    `tests/domains/test_household.py` and `tests/cli/` use the real hash.
+    """
+    monkeypatch.setattr(household, '_hash', lambda digits, salt: hashlib.sha256(salt + digits.encode()).digest())
+
+
+@pytest.fixture
+async def live_settings(monkeypatch):
+    """Each settings save refreshes every open page, as in the real app."""
+    monkeypatch.setattr(streamer, '_loop', asyncio.get_running_loop())
+    monkeypatch.setattr(settings_dal, '_observers', [streamer._on_settings_changed])
+
+
 async def _set_passcode(user: User, digits: str, confirm: str | None = None, current: str | None = None) -> None:
     """Opens the passcode dialog on the Settings tab, fills it and clicks Save."""
     user.find(marker='set-passcode').click()
@@ -2893,11 +2912,12 @@ async def _set_passcode(user: User, digits: str, confirm: str | None = None, cur
     user.find(marker='save-passcode').click()
 
 
-def _passcode_status(user: User) -> list[str]:
-    return [label.text for label in _elements(user, kind=ui.label, marker='passcode-status')]
+def _remember(user: User) -> None:
+    """Gives the browser the cookie of the current passcode."""
+    user.http_client.cookies.set(components.passcode.COOKIE, household.browser_token(settings_dal.get().passcode_hash))
 
 
-async def test_settings_tab_sets_the_household_passcode(audera_home, mock_snapserver_empty, user: User):
+async def test_settings_tab_sets_the_household_passcode(audera_home, mock_snapserver_empty, live_settings, user: User):
     Page().load()
     await user.open('/')
     user.find(marker='toolbar-settings').click()
@@ -2909,14 +2929,19 @@ async def test_settings_tab_sets_the_household_passcode(audera_home, mock_snapse
     await user.should_see('Change')
 
 
+def _assert_masked_digits(field: ui.input) -> None:
+    """Asserts a text field that opens the number keypad, since Firefox on Android shows letters for a password field."""
+    assert (field.props['type'], field.props['inputmode']) == ('text', 'numeric')
+    assert 'audera-digits' in field.classes
+
+
 async def test_settings_tab_passcode_fields_open_the_number_keypad(audera_home, mock_snapserver_empty, user: User):
     Page().load()
     await user.open('/')
     user.find(marker='toolbar-settings').click()
     user.find(marker='set-passcode').click()
-    field = user.find(marker='new-passcode').elements.pop()
-    assert field.props['inputmode'] == 'numeric'
-    assert field.props['type'] == 'password'
+    for marker in ('new-passcode', 'confirm-passcode'):
+        _assert_masked_digits(_only(user, ui.input, marker))
 
 
 @pytest.mark.parametrize(
@@ -2938,6 +2963,7 @@ async def test_settings_tab_rejects_a_bad_new_passcode(audera_home, mock_snapser
 async def test_settings_tab_changes_the_passcode_only_after_the_current_one(audera_home, mock_snapserver_empty, user: User):
     Page().load()
     household.set_passcode('2580')
+    _remember(user)
     await user.open('/')
     user.find(marker='toolbar-settings').click()
     await user.should_see('Passcode set')
@@ -2948,14 +2974,12 @@ async def test_settings_tab_changes_the_passcode_only_after_the_current_one(aude
 
     user.find(marker='current-passcode').clear().type('2580')
     user.find(marker='save-passcode').click()
-    await _settled(lambda: household.check_passcode('1111'))
+    await _settled(lambda: household.check_passcode('1111') is not None)
     assert household.check_passcode('1111')
 
 
-async def test_a_new_passcode_shows_on_every_connected_page(audera_home, mock_snapserver_empty, monkeypatch, create_user):
+async def test_a_new_passcode_shows_on_every_connected_page(audera_home, mock_snapserver_empty, live_settings, create_user):
     """Each browser sees "Passcode set" after another browser saves the passcode (ADR 005 §10)."""
-    monkeypatch.setattr(streamer, '_loop', asyncio.get_running_loop())
-    monkeypatch.setattr(settings_dal, '_observers', [streamer._on_settings_changed])
     Page().load()
     first, second = create_user(), create_user()
     await first.open('/')
@@ -2972,6 +2996,7 @@ async def test_a_feature_change_keeps_a_passcode_reset_from_the_cli(
     _, env = audera_home_process
     Page().load()
     household.set_passcode('2580')
+    _remember(user)
     await user.open('/')
     user.find(marker='toolbar-settings').click()
     await user.should_see('Passcode set')
@@ -2986,6 +3011,420 @@ async def test_a_feature_change_keeps_a_passcode_reset_from_the_cli(
     assert not household.has_passcode()
 
 
+@pytest.fixture
+def cookies_set(monkeypatch) -> list[str]:
+    """Each cookie that the web app sets. The simulated browser keeps the cookie, as a real one does."""
+    found: list[str] = []
+    simulate = User._simulate_javascript
+
+    def _simulate_javascript(self: User, code: str) -> None:
+        if match := re.fullmatch(r'document\.cookie = "(([^=]+)=([^;]+);.*)"', code):
+            found.append(match[1])
+            self.http_client.cookies.set(match[2], match[3])
+        simulate(self, code)
+
+    monkeypatch.setattr(User, '_simulate_javascript', _simulate_javascript)
+    return found
+
+
+_ROUTES = [
+    pytest.param('/', 'Reference balance', id='index'),
+    pytest.param('/automations', '+ Add automation', id='automations'),
+    pytest.param('/player/abc123/dsp', 'Pre-amp (dB)', id='dsp'),
+]
+
+
+@pytest.mark.parametrize(('path', 'text'), _ROUTES)
+@pytest.mark.parametrize('browser', ['no-passcode', 'no-cookie', 'right-cookie', 'old-cookie'])
+async def test_each_page_opens_only_to_a_browser_with_the_passcode(
+    automations_ready, mock_camilladsp_dsp, user: User, path, text, browser
+):
+    Page().load()
+    if browser == 'old-cookie':
+        household.set_passcode('1111')
+        _remember(user)
+    if browser != 'no-passcode':
+        household.set_passcode('2580', '1111')
+    if browser == 'right-cookie':
+        _remember(user)
+
+    await user.open(path)
+    if browser in ('no-passcode', 'right-cookie'):
+        await user.should_see(text)
+        await user.should_not_see(marker='passcode-open')
+        return
+    await user.should_see('Enter the household passcode')
+    await user.should_not_see(text)
+    await user.should_not_see('Living Room')
+    assert user.client not in [client for client, _ in streamer.connected_pages()]
+    _assert_masked_digits(_only(user, ui.input, 'passcode'))
+
+
+def _submit_passcode(user: User, digits: str, how: str) -> None:
+    """Types the digits on the passcode page, then presses Enter or taps Open."""
+    field = user.find(marker='passcode').type(digits)
+    if how == 'enter':
+        field.trigger('keydown.enter')
+    else:
+        user.find(marker='passcode-open').click()
+
+
+@pytest.mark.parametrize('how', ['enter', 'open'])
+async def test_passcode_page_opens_the_same_page_for_12_hours(automations_ready, cookies_set, user: User, how):
+    Page().load()
+    household.set_passcode('2580')
+    await user.open('/automations')
+
+    _submit_passcode(user, '0000', how)
+    await user.should_see('The passcode is not correct.')
+    assert _only(user, ui.input, 'passcode').value == ''
+    assert cookies_set == []
+
+    _submit_passcode(user, '2580', how)
+    await user.should_see(marker='add-automation')
+    assert cookies_set == [
+        f'{components.passcode.COOKIE}={household.check_passcode("2580")}; Max-Age=43200; Path=/; SameSite=Lax',
+    ]
+
+
+async def test_passcode_page_opens_after_a_reset(automations_ready, cookies_set, user: User):
+    Page().load()
+    household.set_passcode('2580')
+    await user.open('/')
+    household.reset_passcode()
+    _submit_passcode(user, '', 'open')
+    await user.should_see(marker='toolbar-players')
+
+
+async def test_passcode_page_stays_after_a_change_during_the_check(automations_ready, cookies_set, monkeypatch, user: User):
+    """Another browser changes the passcode after Audera reads the old one, and before Audera accepts the entry."""
+    Page().load()
+    household.set_passcode('2580')
+    await user.open('/')
+    hash_ = household._hash
+
+    def _hash(digits: str, salt: bytes) -> bytes:
+        monkeypatch.setattr(household, '_hash', hash_)
+        household.reset_passcode()
+        household.set_passcode('9999')
+        return hash_(digits, salt)
+
+    monkeypatch.setattr(household, '_hash', _hash)
+    _submit_passcode(user, '2580', 'open')
+    await _settled(lambda: bool(cookies_set))
+    assert not household.is_open_to(user.http_client.cookies[components.passcode.COOKIE])
+    await user.should_see('Enter the household passcode')
+    await user.should_not_see(marker='toolbar-players')
+
+
+async def test_the_browser_that_sets_the_passcode_stays_open_and_live(
+    audera_home, mock_snapserver_empty, live_settings, cookies_set, user: User
+):
+    """After the save, this browser opens each page and still shows a change from another browser."""
+    Page().load()
+    await user.open('/?tab=Settings')
+    await _set_passcode(user, '2580')
+    await user.should_see('Passcode set')
+
+    await asyncio.to_thread(household.reset_passcode)
+    await user.should_not_see('Passcode set')
+
+    await _set_passcode(user, '2580')
+    await _settled(lambda: len(cookies_set) == 2)
+    await user.open('/')
+    await user.should_see(marker='toolbar-players')
+
+
+async def test_settings_tab_turns_off_the_passcode_only_after_the_right_one(
+    audera_home, mock_snapserver_empty, live_settings, user: User
+):
+    """The dialog stays open through a change from another browser, and through a wrong passcode."""
+    Page().load()
+    household.set_passcode('2580')
+    _remember(user)
+    await user.open('/?tab=Settings')
+    user.find(marker='turn-off-passcode').click()
+    await user.should_see('Turn off the household passcode')
+    _assert_masked_digits(_only(user, ui.input, 'passcode'))
+    page = next(page for client, page in streamer.connected_pages() if client is user.client)
+
+    await asyncio.to_thread(settings_dal.set_feature, 'volume', 'db')
+    await _settled(lambda: 'settings' in page._deferred_tabs)
+    assert 'settings' in page._deferred_tabs
+
+    user.find(marker='passcode').type('0000').trigger('keydown.enter')
+    await user.should_see('The passcode is not correct.')
+    assert household.has_passcode()
+
+    user.find(marker='passcode').clear().type('2580')
+    user.find(marker='passcode-submit').click()
+    await user.should_see('Turned off the household passcode.')
+    await user.should_not_see('Passcode set')
+    await user.should_not_see(marker='turn-off-passcode')
+    assert not household.has_passcode()
+
+
+async def test_turn_off_dialog_accepts_the_entry_after_a_reset(audera_home, mock_snapserver_empty, live_settings, user: User):
+    Page().load()
+    household.set_passcode('2580')
+    _remember(user)
+    await user.open('/?tab=Settings')
+    user.find(marker='turn-off-passcode').click()
+    await user.should_see('Turn off the household passcode')
+    household.reset_passcode()
+    user.find(marker='passcode').type('2580')
+    user.find(marker='passcode-submit').click()
+    await user.should_see('Turned off the household passcode.')
+    await user.should_not_see('Passcode set')
+
+
+async def test_change_dialog_accepts_the_entry_after_a_reset(audera_home, mock_snapserver_empty, user: User):
+    Page().load()
+    household.set_passcode('2580')
+    _remember(user)
+    await user.open('/?tab=Settings')
+    user.find(marker='set-passcode').click()
+    await user.should_see(marker='current-passcode')
+    household.reset_passcode()
+    user.find(marker='current-passcode').type('2580')
+    user.find(marker='new-passcode').type('1111')
+    user.find(marker='confirm-passcode').type('1111')
+    user.find(marker='save-passcode').click()
+    await user.should_see('Saved the household passcode.')
+    assert household.has_passcode()
+    assert household.check_passcode('1111')
+
+
+async def test_set_dialog_keeps_a_passcode_from_another_browser(audera_home, mock_snapserver_empty, live_settings, user: User):
+    """The dialog opened with no passcode set, so it has no field for the current passcode."""
+    Page().load()
+    await user.open('/?tab=Settings')
+    user.find(marker='set-passcode').click()
+    await user.should_see(marker='new-passcode')
+    page = next(page for client, page in streamer.connected_pages() if client is user.client)
+
+    await asyncio.to_thread(household.set_passcode, '2580')
+    await _settled(lambda: 'settings' in page._deferred_tabs)
+    user.find(marker='new-passcode').type('1111')
+    user.find(marker='confirm-passcode').type('1111')
+    user.find(marker='save-passcode').click()
+    await user.should_see('A passcode is already set. Cancel, then select Change.')
+    assert household.check_passcode('2580')
+
+    user.find(kind=ui.button, content='Cancel').click()
+    await user.should_see('Passcode set')
+    assert _only(user, ui.button, 'set-passcode').text == 'Change'
+
+
+async def test_a_save_gives_the_browser_no_cookie_of_another_passcode(
+    audera_home, mock_snapserver_empty, cookies_set, monkeypatch, user: User
+):
+    """Another browser changes the passcode right after the save, before this browser gets its cookie."""
+    set_passcode = household.set_passcode
+
+    def _set_passcode_then_change(*args: str) -> str | None:
+        token = set_passcode(*args)
+        household.reset_passcode()
+        set_passcode('9999')
+        return token
+
+    monkeypatch.setattr(household, 'set_passcode', _set_passcode_then_change)
+    Page().load()
+    await user.open('/?tab=Settings')
+    await _set_passcode(user, '1111')
+    await _settled(lambda: bool(cookies_set))
+    assert not household.is_open_to(user.http_client.cookies[components.passcode.COOKIE])
+
+
+_NEW_PASSCODE = {'new-passcode': '1111', 'confirm-passcode': '1111'}
+
+_PASSCODE_DIALOGS = pytest.mark.parametrize(
+    ('before', 'button', 'entries', 'submit'),
+    [
+        pytest.param('2580', 'turn-off-passcode', {'passcode': '2580'}, 'passcode-submit', id='turn-off'),
+        pytest.param('2580', 'set-passcode', {'current-passcode': '2580', **_NEW_PASSCODE}, 'save-passcode', id='change'),
+        pytest.param(None, 'set-passcode', _NEW_PASSCODE, 'save-passcode', id='set'),
+    ],
+)
+
+
+async def _fill_passcode_dialog(user: User, before: str | None, button: str, entries: dict[str, str]) -> None:
+    """Opens the Settings tab with `before` as the passcode, then opens a dialog with `button` and fills it."""
+    Page().load()
+    if before:
+        household.set_passcode(before)
+        _remember(user)
+    await user.open('/?tab=Settings')
+    user.find(marker=button).click()
+    await user.should_see(marker=next(iter(entries)))
+    for marker, digits in entries.items():
+        user.find(marker=marker).type(digits)
+
+
+def _open_dialogs(user: User) -> list[ui.dialog]:
+    return [dialog for dialog in _elements(user, kind=ui.dialog) if dialog.value]
+
+
+@contextlib.asynccontextmanager
+async def _busy_queue() -> AsyncGenerator[None]:
+    """Keeps the command queue busy, so that a command from the block runs after the block."""
+    entered, release = threading.Event(), threading.Event()
+
+    def _hold() -> None:
+        entered.set()
+        release.wait(timeout=10)
+
+    held = asyncio.create_task(commands.get().submit(_hold))
+    await _settled(entered.is_set)
+    try:
+        yield
+    finally:
+        release.set()
+        await held
+
+
+async def _submit_to_busy_queue(user: User, submit: str) -> None:
+    """Clicks `submit`, and waits until its command is in the queue."""
+    user.find(marker=submit).click()
+    await _settled(lambda: not commands.get()._queue.empty())
+    assert not commands.get()._queue.empty()
+
+
+@_PASSCODE_DIALOGS
+async def test_a_passcode_dialog_closes_before_audera_makes_the_change(
+    audera_home, mock_snapserver_empty, live_settings, cookies_set, user: User, before, button, entries, submit
+):
+    """No Cancel shows while the command waits, and a notice tells the result."""
+    await _fill_passcode_dialog(user, before, button, entries)
+    async with _busy_queue():
+        await _submit_to_busy_queue(user, submit)
+        assert _open_dialogs(user) == []
+        assert user.notify.messages == []
+        assert household.has_passcode() == bool(before)
+
+    if button == 'turn-off-passcode':
+        await user.should_see('Turned off the household passcode.')
+        assert not household.has_passcode()
+        assert cookies_set == []
+        return
+    await user.should_see('Saved the household passcode.')
+    assert household.check_passcode('1111')
+    assert len(cookies_set) == 1
+    assert household.is_open_to(user.http_client.cookies[components.passcode.COOKIE])
+
+
+@_PASSCODE_DIALOGS
+async def test_a_cancel_during_the_passcode_check_changes_nothing(
+    audera_home, mock_snapserver_empty, live_settings, cookies_set, monkeypatch, user: User, before, button, entries, submit
+):
+    running = set(background_tasks.running_tasks)
+    await _fill_passcode_dialog(user, before, button, entries)
+    saved = settings_dal.get()
+    entered, release = threading.Event(), threading.Event()
+    check_passcode = household.check_passcode
+
+    def _check_passcode(digits: str) -> str | None:
+        entered.set()
+        release.wait(timeout=10)
+        return check_passcode(digits)
+
+    monkeypatch.setattr(household, 'check_passcode', _check_passcode)
+    user.find(marker=submit).click()
+    await _settled(entered.is_set)
+    assert entered.is_set()
+    handlers = background_tasks.running_tasks - running
+    user.find(kind=ui.button, content='Cancel').click()
+    release.set()
+    await asyncio.wait(handlers, timeout=5)
+
+    assert settings_dal.get() == saved
+    assert _open_dialogs(user) == []
+    assert user.notify.messages == []
+    assert cookies_set == []
+
+
+@_PASSCODE_DIALOGS
+async def test_a_passcode_change_from_another_browser_stays_while_the_command_waits(
+    audera_home, mock_snapserver_empty, live_settings, cookies_set, user: User, before, button, entries, submit
+):
+    """The other change lands after the dialog closes, and before the queue runs its command."""
+    await _fill_passcode_dialog(user, before, button, entries)
+    async with _busy_queue():
+        await _submit_to_busy_queue(user, submit)
+        household.reset_passcode()
+        household.set_passcode('9999')
+
+    await user.should_see('Another browser changed the passcode. Audera did not save your change.')
+    assert household.has_passcode()
+    assert household.check_passcode('9999')
+    assert cookies_set == []
+
+
+@_PASSCODE_DIALOGS
+async def test_a_second_dialog_stays_open_after_the_first_change(
+    audera_home, mock_snapserver_empty, live_settings, user: User, before, button, entries, submit
+):
+    """The user opens a dialog while the first command waits, and the tab shows the change after that dialog closes."""
+    await _fill_passcode_dialog(user, before, button, entries)
+    async with _busy_queue():
+        await _submit_to_busy_queue(user, submit)
+        user.find(marker='set-passcode').click()
+        assert len(_open_dialogs(user)) == 1
+
+    await _settled(lambda: bool(user.notify.messages) and 'settings' in _page(user)._deferred_tabs)
+    assert len(user.notify.messages) == 1
+    assert len(_open_dialogs(user)) == 1
+
+    _open_dialogs(user)[0].close()
+    if button == 'turn-off-passcode':
+        await user.should_not_see('Passcode set')
+    else:
+        await user.should_see('Passcode set')
+
+
+@_PASSCODE_DIALOGS
+async def test_a_passcode_dialog_tells_that_audera_cannot_read_the_settings(
+    audera_home, mock_snapserver_empty, user: User, before, button, entries, submit
+):
+    await _fill_passcode_dialog(user, before, button, entries)
+    with open(os.path.join(settings_dal.PATH, settings_dal.FILE_NAME), 'w') as f:
+        f.write('{')
+    user.find(marker=submit).click()
+    await user.should_see('Audera could not read the settings.')
+    assert len(_open_dialogs(user)) == 1
+
+
+async def test_turn_off_dialog_closes_when_the_save_fails(audera_home, mock_snapserver_empty, monkeypatch, user: User):
+    Page().load()
+    household.set_passcode('2580')
+    _remember(user)
+    await user.open('/?tab=Settings')
+    user.find(marker='turn-off-passcode').click()
+    await user.should_see('Turn off the household passcode')
+
+    def _save(_: Settings) -> Settings:
+        raise StorageError('disk full')
+
+    monkeypatch.setattr(settings_dal, 'save', _save)
+    user.find(marker='passcode').type('2580')
+    user.find(marker='passcode-submit').click()
+    await user.should_see('Could not turn off the household passcode')
+    await user.should_not_see('Turn off the household passcode')
+    assert household.has_passcode()
+
+
+async def test_settings_tab_keeps_the_passcode_after_a_cancel(audera_home, mock_snapserver_empty, user: User):
+    Page().load()
+    household.set_passcode('2580')
+    _remember(user)
+    await user.open('/?tab=Settings')
+    user.find(marker='turn-off-passcode').click()
+    await user.should_see('Turn off the household passcode')
+    user.find(kind=ui.button, content='Cancel').click()
+    await user.should_not_see('Turn off the household passcode')
+    assert household.has_passcode()
+
+
 _PLAYLISTS = [
     Playlist(key='11', title='Morning Coffee', tracks=38, duration_ms=9_060_000),
     Playlist(key='12', title='Sleep', tracks=61, duration_ms=15_120_000),
@@ -2994,9 +3433,8 @@ _PLAYLISTS = [
 
 @pytest.fixture
 def automations_ready(audera_home, mock_snapserver_two_players, monkeypatch):
-    """A Streamer with PlexAmp on, the passcode 2580, a Plex token, and a fake Plex server."""
+    """A Streamer with PlexAmp on, a Plex token, and a fake Plex server."""
     settings_dal.create(Settings(plexamp_host='localhost', snapserver_host='localhost'))
-    household.set_passcode('2580')
     _seed_sources('AirPlay', 'PlexAmp')
     plex_dal.save_token('account-token')
     server = PlexServer(name='Svartalfheim', uri='https://plex.example:32400', access_token='server-token')
@@ -3020,28 +3458,14 @@ def _wake_up(**update) -> Automation:
     return Automation.model_validate({**fields, **update})
 
 
-async def _unlock(user: User, digits: str = '2580') -> None:
-    await user.should_see(marker='passcode')
-    user.find(marker='passcode').type(digits)
-    user.find(marker='passcode-unlock').click()
-
-
 async def _open_automations(user: User) -> None:
-    """Opens the Automations page, and enters the household passcode that the page asks for."""
     await user.open('/automations')
-    await _unlock(user)
     await user.should_see(marker='add-automation')
 
 
 @pytest.mark.parametrize(
     ('state', 'message', 'kind'),
     [
-        pytest.param(
-            'no-passcode',
-            f'Set a household passcode in {_shared.tab_name("Settings")} to use automations.',
-            'warning',
-            id='no-passcode',
-        ),
         pytest.param(
             'plexamp-off', f'Turn on PlexAmp in {_shared.tab_name("Sources")} to use automations.', 'warning', id='plexamp-off'
         ),
@@ -3055,49 +3479,46 @@ async def _open_automations(user: User) -> None:
     ],
 )
 async def test_automations_page_shows_a_notice_for_each_blocked_state(automations_ready, user: User, state, message, kind):
-    if state == 'no-passcode':
-        household.reset_passcode()
-    elif state == 'plexamp-off':
+    if state == 'plexamp-off':
         _seed_sources('AirPlay')
     elif state == 'no-token':
         os.remove(os.path.join(plex_dal.PATH, plex_dal.FILE_NAME))
     Page().load()
     await user.open('/automations')
-    if state == 'empty':
-        await _unlock(user)
-        await user.should_see(message)
-        await user.should_see(marker='add-automation')
-        assert _elements(user, marker=f'notice-{kind}')
-        return
     await user.should_see(message)
     assert _elements(user, marker=f'notice-{kind}')
-    await user.should_not_see(marker='add-automation')
-    assert _elements(user, marker='passcode') == []  # a blocked state protects nothing
+    assert bool(_elements(user, marker='add-automation')) is (state == 'empty')
 
 
-@pytest.mark.parametrize(
-    ('state', 'button', 'tab'),
-    [
-        pytest.param('no-passcode', 'Set passcode', 'Settings', id='set-passcode'),
-        pytest.param('plexamp-off', 'Go to Sources', 'Sources', id='go-to-sources'),
-    ],
-)
-async def test_automations_page_callout_button_opens_the_fix(automations_ready, user: User, state, button, tab):
-    """ "Set passcode" opens the passcode dialog on the Settings tab, and "Go to Sources" opens the Sources tab."""
-    if state == 'no-passcode':
-        household.reset_passcode()
-    else:
+@pytest.mark.parametrize('state', ['plexamp-off', 'no-token'])
+async def test_automations_page_shows_the_automations_disabled_in_a_blocked_state(automations_ready, user: User, state):
+    if state == 'plexamp-off':
         _seed_sources('AirPlay')
+    else:
+        os.remove(os.path.join(plex_dal.PATH, plex_dal.FILE_NAME))
+    automations_dal.save(_wake_up(enabled=False))
+    automations_dal.save(_wake_up(id='wind', name='Wind down', starter='manual', days=[], start=None))
     Page().load()
     await user.open('/automations')
-    user.find(button).click()
-    await _settled(lambda: [p.value for p in _elements(user, kind=ui.tab_panels)] == [tab])
-    assert [p.value for p in _elements(user, kind=ui.tab_panels)] == [tab]
-    if state == 'no-passcode':
-        await user.should_see(marker='new-passcode')
+    await user.should_see(marker='notice-warning')
+    await user.should_see('Mon – Fri · 6:45 AM · 45 min')
+    for id in ('wake', 'wind'):
+        assert not _only(user, ui.switch, f'automation-toggle-{id}').enabled
+        assert not _enabled(user, f'automation-edit-{id}')
+    assert not _enabled(user, 'automation-start-wind')
+    assert _elements(user, marker='add-automation') == []
 
 
-async def test_automations_page_connect_plex_keeps_the_token_and_asks_for_the_passcode(
+async def test_automations_page_go_to_sources_opens_the_sources_tab(automations_ready, user: User):
+    _seed_sources('AirPlay')
+    Page().load()
+    await user.open('/automations')
+    user.find('Go to Sources').click()
+    await _settled(lambda: bool(_elements(user, kind=ui.tab_panels)))
+    assert _panel(user) == 'Sources'
+
+
+async def test_automations_page_connect_plex_keeps_the_token_and_shows_the_automations(
     automations_ready, monkeypatch, user: User
 ):
     os.remove(os.path.join(plex_dal.PATH, plex_dal.FILE_NAME))
@@ -3111,13 +3532,11 @@ async def test_automations_page_connect_plex_keeps_the_token_and_asks_for_the_pa
     await user.should_see(marker='connect-plex-link')
     assert _elements(user, marker='connect-plex-link')[0].props['href'] == clients_plex.auth_url('CODE')
     token[0] = 'new-token'
-    await user.should_see(marker='passcode', retries=50)
+    await user.should_see(marker='add-automation', retries=50)
     assert plex_dal.get_token() == 'new-token'
-    await _unlock(user)
-    await user.should_see(marker='add-automation')
 
 
-async def test_automations_page_adds_an_automation_behind_the_passcode(automations_ready, user: User):
+async def test_automations_page_adds_an_automation(automations_ready, user: User):
     Page().load()
     await _open_automations(user)
     user.find(marker='add-automation').click()
@@ -3170,47 +3589,6 @@ async def test_automations_page_shows_loading_playlists_during_the_plex_lookup(a
     user.find('Cancel').click()
     await user.should_see('Choose a playlist')
     assert calls == [1]
-
-
-async def test_automations_page_shows_the_automations_only_after_the_passcode(automations_ready, user: User):
-    """A wrong passcode shows an error, Cancel shows the locked notice, and Unlock asks again."""
-    automations_dal.save(_wake_up())
-    Page().load()
-    await user.open('/automations')
-    await _unlock(user, '0000')
-    await user.should_see('The passcode is not correct.')
-    assert _elements(user, marker='automation-wake') == []
-    user.find('Cancel').click()
-    await user.should_see('Enter the household passcode to see the automations.')
-    assert _elements(user, marker='notice-warning')
-    assert _elements(user, marker='automation-wake') == []
-    assert _elements(user, marker='add-automation') == []
-
-    user.find(marker='automations-unlock').click()
-    await _unlock(user)
-    await user.should_see(marker='automation-wake')
-    await user.should_not_see('Enter the household passcode to see the automations.')
-
-
-async def test_automations_page_asks_nothing_again_until_a_new_visit(automations_ready, user: User):
-    """After the passcode, a refresh from another browser, the switch, Edit and + Add automation ask for no passcode."""
-    automations_dal.save(_wake_up())
-    Page().load()
-    await _open_automations(user)
-    with user:
-        _page(user)._build_automations_page.refresh()
-    user.find(marker='automation-toggle-wake').click()
-    await _settled(lambda: automations_dal.get_all()[0].enabled is False)
-    user.find(marker='automation-edit-wake').click()
-    await user.should_see(marker='automation-name')
-    user.find('Cancel').click()
-    user.find(marker='add-automation').click()
-    await user.should_see(marker='automation-name')
-    assert _elements(user, marker='passcode') == []
-
-    await user.open('/automations')
-    await user.should_see(marker='passcode')
-    assert _elements(user, marker='automation-wake') == []
 
 
 async def test_automations_page_changes_an_automation(automations_ready, user: User):
@@ -3360,9 +3738,8 @@ async def test_an_open_automations_page_shows_plex_connected_from_another_browse
     Page().load()
     await user.open('/automations')
     await user.should_see(marker='connect-plex')
-    await _settled(lambda: _page(user)._dialog_open is False)  # the page has checked its blocked state
     await commands.get().submit(plex_dal.save_token, 'account-token')
-    await user.should_see(marker='automations-unlock')
+    await user.should_see(marker='add-automation')
 
 
 @pytest.mark.parametrize('action', ['automation-save', 'automation-delete'])
@@ -3398,7 +3775,6 @@ async def test_sources_tab_cancel_in_disable_plexamp_keeps_every_automation_on(
     await user.open('/')
     user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-PlexAmp').click()
-    await _unlock(user)
     await user.should_see('Disable PlexAmp')
     if choice == 'Cancel':
         user.find(choice).click()
@@ -3412,9 +3788,8 @@ async def test_sources_tab_cancel_in_disable_plexamp_keeps_every_automation_on(
     assert groups[0].stream_id == 'AirPlay'
 
 
-@pytest.mark.parametrize('digits', ['2580', None])
-async def test_sources_tab_turning_off_plexamp_asks_for_the_passcode_and_turns_off_every_automation(
-    automations_ready, mock_stream_status, stub_systemctl, snapserver_conf, user: User, digits
+async def test_sources_tab_turning_off_plexamp_turns_off_every_automation(
+    automations_ready, mock_stream_status, stub_systemctl, snapserver_conf, user: User
 ):
     automations_dal.save(_wake_up())
     automations_dal.save(_wake_up(id='sleep', name='Sleep', starter='manual', days=[], start=None))
@@ -3422,14 +3797,6 @@ async def test_sources_tab_turning_off_plexamp_asks_for_the_passcode_and_turns_o
     await user.open('/')
     user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-PlexAmp').click()
-    await user.should_see('Audera turns off all automations when PlexAmp turns off. Enter the household passcode.')
-    if digits is None:
-        user.find('Cancel').click()
-        await _settled(lambda: _elements(user, marker='passcode') == [])
-        assert all(a.enabled for a in automations_dal.get_all())
-        assert 'PlexAmp' in sources_dal.get_enabled()
-        return
-    await _unlock(user, digits)
     await _settled(lambda: 'PlexAmp' not in sources_dal.get_enabled())
     assert not any(a.enabled for a in automations_dal.get_all())
     assert 'PlexAmp' not in sources_dal.get_enabled()
@@ -3454,14 +3821,12 @@ async def test_automations_page_editor_shows_a_notice_when_audera_cannot_read_th
 async def test_sources_tab_turns_off_plexamp_when_audera_cannot_read_the_automations(
     automations_ready, mock_stream_status, stub_systemctl, snapserver_conf, user: User
 ):
-    """#112: Audera shows a notice, asks for the passcode, and then turns off PlexAmp."""
+    """#112: an automations file that Audera cannot read does not keep PlexAmp on."""
     _corrupt_automations()
     Page().load()
     await user.open('/')
     user.find(marker='toolbar-sources').click()
     user.find(marker='source-toggle-PlexAmp').click()
-    await user.should_see('Audera could not read the automations')
-    await _unlock(user)
     await _settled(lambda: 'PlexAmp' not in sources_dal.get_enabled())
     assert 'PlexAmp' not in sources_dal.get_enabled()
 
@@ -3474,7 +3839,7 @@ def _playing(**update) -> Automation:
 
 
 async def test_automations_page_start_plays_a_manual_automation(automations_ready, monkeypatch, user: User):
-    """Start asks for no passcode, and the card then shows when the run ends."""
+    """The card shows when the run ends."""
     automations_dal.save(_wake_up(starter='manual', days=[], start=None))
 
     def _start(automation_id, now, snap, plexamp, plex):
@@ -3487,7 +3852,6 @@ async def test_automations_page_start_plays_a_manual_automation(automations_read
     user.find(marker='automation-start-wake').click()
     await user.should_see('Plays until 7:30 AM')
     await user.should_not_see(marker='automation-start-wake')
-    assert _elements(user, marker='passcode') == []
 
 
 async def test_automations_page_start_shows_the_notice_when_another_automation_plays(automations_ready, user: User):
@@ -3547,20 +3911,21 @@ def _enabled(user: User, marker: str) -> bool:
     return _only(user, ui.button, marker).enabled
 
 
-async def test_players_tab_by_stream_shows_the_automation_chip_and_disables_the_player_in_use(living_room_in_use, user: User):
+async def test_players_tab_by_stream_shows_the_automation_chip_and_keeps_the_player_in_use_enabled(
+    living_room_in_use, user: User
+):
     settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_STREAM)
     Page().load()
     await user.open('/')
     await user.should_see('Wake up until 7:30 AM')
     assert _elements(user, marker='stream-automation-PlexAmp')
     for control in ('player-dsp', 'player-settings', 'player-move'):
-        assert not _enabled(user, f'{control}-abc123')
-        assert _enabled(user, f'{control}-def456')
-    assert not _only(user, ui.slider, 'player-volume-abc123').enabled
+        assert _enabled(user, f'{control}-abc123')
+    assert _only(user, ui.slider, 'player-volume-abc123').enabled
 
 
 @pytest.mark.parametrize('selection', ['mute', features.FF_DISABLED_VS_MUTE])
-async def test_players_tab_disables_a_player_that_was_muted_on_plexamp_before_the_start(
+async def test_players_tab_shows_the_chip_on_a_player_that_was_muted_on_plexamp_before_the_start(
     automations_ready, mock_stream_status, monkeypatch, user: User, selection
 ):
     """Kitchen was muted on PlexAmp before Wake up started on Living Room. Kitchen is in use too."""
@@ -3571,7 +3936,7 @@ async def test_players_tab_disables_a_player_that_was_muted_on_plexamp_before_th
         Group(id='g2', name='', client_ids=['def456'], stream_id='PlexAmp'),
     ]
     _mock_groups(monkeypatch, clients, groups, stream_status=mock_stream_status)
-    _live(mock_stream_status, 'PlexAmp')
+    _live(mock_stream_status, 'AirPlay', 'PlexAmp')
     started = datetime.datetime.combine(datetime.date.today(), datetime.time(6, 45))
     automations_dal.save(
         _wake_up(run=Run(started_at=started, state='playing', previous_streams={'abc123': 'Spotify'}, silent_ids=['def456']))
@@ -3581,16 +3946,16 @@ async def test_players_tab_disables_a_player_that_was_muted_on_plexamp_before_th
     await user.open('/')
     await user.should_see(marker='player-automation-def456')
     for control in ('player-dsp', 'player-settings', 'player-stream'):
-        assert not _enabled(user, f'{control}-def456')
+        assert _enabled(user, f'{control}-def456')
 
 
-async def test_players_tab_by_player_keeps_the_stream_chip_disabled_beside_the_automation_chip(living_room_in_use, user: User):
+async def test_players_tab_by_player_shows_the_automation_chip_beside_the_stream_chip(living_room_in_use, user: User):
     settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
     Page().load()
     await user.open('/')
     await user.should_see(marker='player-automation-abc123')
-    assert not _enabled(user, 'player-stream-abc123')
-    assert _enabled(user, 'player-automation-abc123')
+    assert _enabled(user, 'player-stream-abc123')
+    assert _only(user, ui.label, 'player-automation-abc123').text == 'Wake up until 7:30 AM'
     assert _elements(user, marker='player-automation-def456') == []
 
 
@@ -3599,73 +3964,18 @@ async def test_players_tab_stream_and_automation_chips_are_round(living_room_in_
     Page().load()
     await user.open('/')
     await user.should_see(marker='player-automation-abc123')
-    for marker in ('player-stream-def456', 'player-automation-abc123'):
-        assert 'audera-chip' in _only(user, ui.button, marker).classes
+    assert 'audera-chip' in _only(user, ui.button, 'player-stream-def456').classes
+    assert 'rounded-full' in _only(user, ui.label, 'player-automation-abc123').classes
 
 
-async def test_players_tab_move_menu_greys_plexamp_in_use(living_room_in_use, user: User):
+async def test_players_tab_moves_a_player_to_plexamp_while_an_automation_plays(living_room_in_use, user: User):
     settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
     Page().load()
     await user.open('/')
     user.find(marker='player-stream-def456').click()
-    await user.should_see(marker='player-move-status-def456-PlexAmp')
-    assert _only(user, ui.label, 'player-move-status-def456-PlexAmp').text == 'in use by Wake up'
-    assert not _only(user, ui.menu_item, 'player-move-def456-PlexAmp').enabled
-
-
-def _record_snapserver_writes(monkeypatch) -> list[str]:
-    """Records each Snapserver write, and makes none."""
-    writes: list[str] = []
-    for name in ('set_group_stream', 'set_group_clients', 'set_client_volume'):
-        monkeypatch.setattr(SnapserverClient, name, lambda self, *args, name=name, **kwargs: writes.append(name))
-    return writes
-
-
-async def _unlock_with_the_chip(user: User, marker: str = 'player-automation-abc123') -> None:
-    user.find(marker=marker).click()
-    await user.should_see('Wake up plays until 7:30 AM. Enter the household passcode to change the players in use.')
-    await _unlock(user)
-    await user.should_not_see(marker='passcode')
-
-
-@pytest.mark.parametrize('digits', ['0000', '2580'])
-async def test_players_tab_automation_chip_unlocks_the_players_in_use_and_changes_no_player(
-    living_room_in_use, monkeypatch, user: User, digits
-):
-    writes = _record_snapserver_writes(monkeypatch)
-    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
-    Page().load()
-    await user.open('/')
-    user.find(marker='player-automation-abc123').click()
-    await user.should_see('Wake up plays until 7:30 AM. Enter the household passcode to change the players in use.')
-    await _unlock(user, digits)
-    if digits == '0000':
-        await user.should_see('The passcode is not correct.')
-        assert not _enabled(user, 'player-settings-abc123')
-        return
-    await user.should_not_see(marker='passcode')
-    for control in ('player-dsp', 'player-settings', 'player-stream'):
-        assert _enabled(user, f'{control}-abc123')
-    assert _only(user, ui.slider, 'player-volume-abc123').enabled
-    assert _elements(user, marker='player-automation-abc123')
-    assert (writes, _released()) == ([], [])
-
-    user.find(marker='player-settings-abc123').click()  # nothing asks again
-    await user.should_see('Snapcast Volume')
-    assert _elements(user, marker='passcode') == []
-
-
-async def test_sources_tab_turns_off_plexamp_with_no_passcode_after_the_chip_unlock(
-    living_room_in_use, stub_systemctl, snapserver_conf, user: User
-):
-    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
-    Page().load()
-    await user.open('/')
-    await _unlock_with_the_chip(user)
-    user.find(marker='toolbar-sources').click()
-    user.find(marker='source-toggle-PlexAmp').click()
-    await user.should_see('Disable PlexAmp')
-    assert _elements(user, marker='passcode') == []
+    user.find(marker='player-move-def456-PlexAmp').click()
+    await user.should_see('Kitchen moved to PlexAmp')
+    assert _released() == []
 
 
 @pytest.fixture
@@ -3699,7 +4009,6 @@ async def test_players_tab_a_move_takes_only_that_player_out_of_the_run(two_play
     settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
     Page().load()
     await user.open('/')
-    await _unlock_with_the_chip(user)
     user.find(marker='player-stream-abc123').click()
     user.find(marker='player-move-abc123-AirPlay').click()
     await _settled(lambda: _released() == ['abc123'])
@@ -3707,7 +4016,7 @@ async def test_players_tab_a_move_takes_only_that_player_out_of_the_run(two_play
     assert streams == {'abc123': 'AirPlay', 'def456': 'PlexAmp'}
 
 
-async def test_players_tab_the_switch_takes_an_unlocked_player_out_of_the_run(two_players_in_use, monkeypatch, user: User):
+async def test_players_tab_the_switch_takes_a_player_out_of_the_run(two_players_in_use, monkeypatch, user: User):
     mutes: dict[str, bool] = {}
     monkeypatch.setattr(
         SnapserverClient, 'set_client_volume', lambda self, client_id, percent, muted=False: mutes.update({client_id: muted})
@@ -3715,10 +4024,9 @@ async def test_players_tab_the_switch_takes_an_unlocked_player_out_of_the_run(tw
     settings_dal.set_feature(features.PLAYER_SELECTION_KEY, features.FF_DISABLED_VS_MUTE)
     Page().load()
     await user.open('/')
-    await _unlock_with_the_chip(user)
     user.find(marker='player-toggle-abc123').click()
-    await _settled(lambda: _released() == ['abc123'])
-    assert mutes == {'abc123': True}
+    await _settled(lambda: mutes == {'abc123': True})  # the mute comes after the release
+    assert (_released(), mutes) == (['abc123'], {'abc123': True})
     streams = {c: g.stream_id for g in two_players_in_use for c in g.client_ids}
     assert streams == {'abc123': 'PlexAmp', 'def456': 'PlexAmp'}
 
@@ -3746,30 +4054,19 @@ async def test_toolbar_opens_each_destination_and_shows_the_active_item(automati
     assert (button.props['icon'], button.props['aria-label']) == ('sym_o_automation', 'Automations')
 
     user.find(marker='toolbar-automations').click()
-    await user.should_see(marker='passcode')
+    await user.should_see(marker='add-automation')
     assert _active_items(user) == ['automations']
     user.find(marker='toolbar-settings').click()
     await _settled(lambda: bool(_elements(user, kind=ui.tab_panels)))
     assert (_panel(user), _active_items(user)) == ('Settings', ['settings'])
 
 
-async def test_settings_tab_has_no_automations_row_and_names_the_automations_item(automations_ready, user: User):
+async def test_settings_tab_has_no_automations_row(automations_ready, user: User):
     Page().load()
     await user.open('/?tab=Settings')
-    await user.should_see(f'Enter the household passcode to open {_shared.tab_name("Automations")}')
+    await user.should_see('When a passcode is set, Audera asks for it once every 12 hours in each browser.')
     assert _elements(user, marker='open-automations') == []
     assert _elements(user, marker='automations-status') == []
-
-
-async def test_toolbar_keeps_the_players_unlock(living_room_in_use, user: User):
-    """On /, the toolbar changes the panel in place, so the page stays unlocked."""
-    settings_dal.set_feature(features.PLAYER_GROUPING_KEY, features.FF_GROUPING_BY_PLAYER)
-    Page().load()
-    await user.open('/')
-    await _unlock_with_the_chip(user)
-    user.find(marker='toolbar-settings').click()
-    user.find(marker='toolbar-players').click()
-    assert _enabled(user, 'player-settings-abc123')
 
 
 async def test_automations_page_has_no_breadcrumb(automations_ready, user: User):

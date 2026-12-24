@@ -20,11 +20,13 @@ from audera.ui.streamer.pages._shared import (
     connected,
     notify_failure,
     status_dot,
-    tab_name,
 )
 
 if TYPE_CHECKING:
     from audera.ui.streamer.pages import Page
+
+
+_PASSCODE_CHANGED = 'Another browser changed the passcode. Audera did not save your change.'
 
 
 def _at_reference() -> bool:
@@ -76,18 +78,45 @@ def build_settings_tab(page: 'Page') -> None:
 
 
 def _build_passcode_section(page: 'Page') -> None:
-    """Renders the household passcode section: "Passcode set" on the left, Set or Change on the right."""
+    """Renders the household passcode section: "Passcode set" on the left, Set or Turn off and Change on the right."""
     ui.label('Household passcode').classes('text-lg font-medium mb-2')
-    ui.html(
-        f'Enter the household passcode to open {tab_name("Automations")} or to change a player while an automation is playing.'
-    ).classes('text-sm text-gray-500 mb-2')
+    ui.label('When a passcode is set, Audera asks for it once every 12 hours in each browser.').classes(
+        'text-sm text-gray-500 mb-2'
+    )
     is_set = household.has_passcode()
     with ui.row().classes('mb-4 w-full items-center justify-between h-9'):
         with ui.row().classes('gap-1 items-center').mark('passcode-status'):
             if is_set:
                 status_dot('Passcode set', 'green')
                 ui.label('Passcode set').classes('text-sm text-gray-500')
-        ui.button('Change' if is_set else 'Set', on_click=lambda: open_passcode_dialog(page, is_set)).mark('set-passcode')
+        with ui.row().classes('gap-2'):
+            if is_set:
+                ui.button('Turn off', on_click=lambda: _on_turn_off_passcode(page)).mark('turn-off-passcode')
+            ui.button('Change' if is_set else 'Set', on_click=lambda: open_passcode_dialog(page, is_set)).mark('set-passcode')
+
+
+async def _on_turn_off_passcode(page: 'Page') -> None:
+    """Removes the household passcode after the user enters it. The dialog closes before Audera sends the command."""
+    client = ui.context.client  # the save refreshes the tab, which deletes the button that this runs in
+    page._dialog_open = True
+    digits = await components.passcode.ask(
+        'Turn off the household passcode',
+        'Audera stops asking for a passcode in every browser. Enter the current passcode.',
+        'Turn off',
+    )
+    close_dialog(page)
+    if digits is None:
+        return
+    with client:
+        try:
+            turned_off = await commands.get().submit(household.turn_off_passcode, digits)
+        except CommandError as exc:
+            notify_failure('Could not turn off the household passcode', exc)
+            return
+        if not turned_off:
+            ui.notify(_PASSCODE_CHANGED, type='negative', position='top-right')
+            return
+        ui.notify('Turned off the household passcode.', type='positive', position='top-right')
 
 
 def open_passcode_dialog(page: 'Page', is_set: bool) -> None:
@@ -108,31 +137,49 @@ def open_passcode_dialog(page: 'Page', is_set: bool) -> None:
         problem = components.passcode.error().style('min-height: 0').mark('passcode-error')
 
         async def _on_save() -> None:
+            client = ui.context.client  # the save refreshes the tab, which deletes this dialog
             problem.set_text('')
-            if current is not None and not await asyncio.to_thread(household.check_passcode, current.value):
-                problem.set_text(components.passcode.WRONG_PASSCODE)
-                return
-            if new.value != confirm.value:
+            digits, entered = new.value, '' if current is None else current.value
+            if digits != confirm.value:
                 problem.set_text('The passcodes do not match.')
                 return
-            try:
-                await commands.get().submit(household.set_passcode, new.value)
-            except ValueError:
+            if not household.is_valid(digits):
                 problem.set_text('Enter 4 to 8 digits.')
                 return
-            except CommandError as exc:
-                notify_failure('Could not save the household passcode', exc)
+            try:
+                matches = await asyncio.to_thread(household.check_passcode, entered) is not None
+            except CommandError:
+                problem.set_text(components.passcode.READ_FAILED)
                 return
-            ui.notify('Saved the household passcode.', type='positive', position='top-right')
+            if not matches:
+                problem.set_text(
+                    'A passcode is already set. Cancel, then select Change.'
+                    if current is None
+                    else components.passcode.WRONG_PASSCODE
+                )
+                return
+            if not dialog.value:
+                return  # the user canceled during the check
             dialog.close()
-            page._build_settings_tab.refresh()
+            with client:
+                try:
+                    token = await commands.get().submit(household.set_passcode, digits, entered)
+                except CommandError as exc:
+                    notify_failure('Could not save the household passcode', exc)
+                    return
+                if token is None:
+                    ui.notify(_PASSCODE_CHANGED, type='negative', position='top-right')
+                    return
+                components.passcode.remember(token)  # this browser stays open
+                ui.notify('Saved the household passcode.', type='positive', position='top-right')
 
         with ui.row().classes('justify-end items-center w-full gap-[18px] mt-[18px]'):
             ui.button('Cancel', on_click=dialog.close).props('flat dense')
             ui.button('Save', on_click=_on_save).props('dense').mark('save-passcode')
 
-    dialog.on('hide', lambda: close_dialog(page))
     dialog.open()
+    # Not on 'hide', which arrives after the close, when the user can have the next dialog open.
+    dialog.on_value_change(lambda: close_dialog(page))
 
 
 async def _on_feature_change(page: 'Page', key: str, value: str) -> None:

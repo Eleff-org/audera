@@ -16,11 +16,6 @@ def next_color(automations: list[Automation]) -> Color:
     return next((color for color in COLORS if color not in used), COLORS[len(automations) % len(COLORS)])
 
 
-def any_enabled(automations: list[Automation]) -> bool:
-    """Returns `True` when at least one automation is on."""
-    return any(a.enabled for a in automations)
-
-
 def playing(automations: list[Automation]) -> Automation | None:
     """Returns the automation that plays now, or `None`. Only one automation plays at a time."""
     return next((a for a in automations if a.run is not None), None)
@@ -90,7 +85,6 @@ def turn_off_all() -> None:
 
 
 __all__ = [
-    'any_enabled',
     'check_start',
     'delete',
     'clock',

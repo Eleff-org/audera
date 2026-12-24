@@ -371,6 +371,19 @@ def test_a_released_player_leaves_the_run_and_stays_where_it_is(house, player_id
     assert snap.stream_of('bedroom') == 'AirPlay'
 
 
+def test_a_player_that_joins_plexamp_during_the_run_stays_there_at_the_end(house):
+    snap, plexamp, plex = house
+    snap.groups['g4'] = Group(id='g4', name='', stream_id='Spotify', client_ids=['study'])
+    run.tick(_at(0), snap, plexamp, plex)
+    snap.set_group_stream('g4', 'PlexAmp')
+    run.tick(_at(15), snap, plexamp, plex)
+    assert snap.muted.get('study', False) is False
+
+    run.tick(_at(30), snap, plexamp, plex)
+    assert (snap.stream_of('study'), snap.muted.get('study', False)) == ('PlexAmp', False)
+    assert (snap.stream_of('bedroom'), snap.stream_of('kitchen')) == ('AirPlay', 'Spotify')
+
+
 def test_a_player_that_is_not_in_use_does_not_change_the_run(house):
     snap, plexamp, plex = house
     run.tick(_at(0), snap, plexamp, plex)

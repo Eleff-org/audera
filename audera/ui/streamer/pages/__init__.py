@@ -3,6 +3,7 @@
 from dotenv import load_dotenv
 from nicegui import Client, app, context, ui
 
+from audera.domains import household
 from audera.ui import components
 from audera.ui.streamer.pages import automations, dsp, index, players, settings, sources
 from audera.ui.streamer.pages._clients import _load_settings
@@ -40,9 +41,6 @@ class Page:
         # Set while the PlexAmp claim flow is mid-OAuth. A Sources tab refresh deletes the flow's
         # elements and cancels its timers, so a source toggle raised during a claim is refused.
         self._claim_in_flight: bool = False
-        # Set after the right household passcode (`_shared.unlock`). Each route builds its own `Page`, so
-        # the tabs of `/` share one unlock and `/automations` has its own. A reload locks the page again.
-        self._unlocked: bool = False
 
     def load(self) -> None:
         """Registers page routes, each of which builds its own `Page`."""
@@ -56,9 +54,9 @@ class Page:
         ui.page('/player/{player_id}/dsp')(_dsp)
         ui.page('/automations')(_automations)
 
-    async def index(self, tab: str = 'Players', passcode: str = '') -> None:
+    async def index(self, tab: str = 'Players') -> None:
         """Renders the main dashboard page, on `tab`."""
-        await index.render(self, tab, passcode)
+        await index.render(self, tab)
 
     async def dsp(self, player_id: str) -> None:
         """Renders the full-page parametric-EQ editor for a single player."""
@@ -97,37 +95,37 @@ def current() -> Page:
     return app.storage.client['page']
 
 
-async def _index(tab: str = 'Players', passcode: str = '') -> None:
-    """The `/` route. One `Page` per client, published for `current()`.
+def _open_page() -> Page | None:
+    """Returns the calling client's new `Page`, registered for updates and published for `current()`.
 
-    `?tab=Settings` opens a tab, and `&passcode=set` also opens the household passcode dialog.
+    Renders the passcode page and returns `None` when the browser must enter the household passcode, so
+    that the browser receives no player data and no updates.
     """
+    components.theme.install_page()
+    if not household.is_open_to(context.client.request.cookies.get(components.passcode.COOKIE, '')):
+        components.passcode.page()
+        return None
     page = Page()
     app.storage.client['page'] = page
     client = context.client
     _registry[client.id] = page
     client.on_disconnect(lambda: _registry.pop(client.id, None))
-    components.theme.install_page()
-    await page.index(tab, passcode)
+    return page
+
+
+async def _index(tab: str = 'Players') -> None:
+    """The `/` route. `?tab=Settings` opens a tab."""
+    if page := _open_page():
+        await page.index(tab)
 
 
 async def _dsp(player_id: str) -> None:
-    """The `/player/{player_id}/dsp` route. One `Page` per client, published for `current()`."""
-    page = Page()
-    app.storage.client['page'] = page
-    client = context.client
-    _registry[client.id] = page
-    client.on_disconnect(lambda: _registry.pop(client.id, None))
-    components.theme.install_page()
-    await page.dsp(player_id)
+    """The `/player/{player_id}/dsp` route."""
+    if page := _open_page():
+        await page.dsp(player_id)
 
 
 async def _automations() -> None:
-    """The `/automations` route. One `Page` per client, published for `current()`."""
-    page = Page()
-    app.storage.client['page'] = page
-    client = context.client
-    _registry[client.id] = page
-    client.on_disconnect(lambda: _registry.pop(client.id, None))
-    components.theme.install_page()
-    await page.automations()
+    """The `/automations` route."""
+    if page := _open_page():
+        await page.automations()

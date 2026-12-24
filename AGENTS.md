@@ -138,9 +138,9 @@ Use these terms in prose. Names in the code follow Snapcast and CamillaDSP, such
 | **preset** | A named set of bands that the user can add to any player's DSP. | profile, template |
 | **pre-amp** | The gain in dB before the bands. Audera sets it from the bands, so that the response never clips. | preamp, gain (alone) |
 | **automation** | A PlexAmp playlist that Audera plays on chosen players for a set time, with a fade in and a fade out. | schedule (for the whole thing), alarm, routine |
-| **in use** | A player that an automation plays on, or keeps muted on PlexAmp, while the automation plays. The user enters the household passcode once to unlock it. | held, locked, busy |
+| **in use** | A player that an automation plays on, or keeps muted on PlexAmp, while the automation plays. A move, Mute or the on/off switch takes the player out of the automation. | held, locked, busy |
 | **starter** | What starts an automation: **Schedule** (days and a time) or **Manual** (the user taps Start). | trigger |
-| **household passcode** | The 4 to 8 digits that Audera asks for once to open the Automations page or to change a player in use (`audera/domains/household.py`). | PIN (in prose), password |
+| **household passcode** | The optional 4 to 8 digits that Audera asks for before the web app opens, once every 12 hours in each browser (`audera/domains/household.py`). | PIN (in prose), password |
 | **feature option** | One of the two or three UX choices for a feature on the Settings tab (ADR 004). | feature flag (in prose), experiment |
 
 ## Issues
